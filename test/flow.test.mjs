@@ -28,8 +28,9 @@ await wait(900);
 check('login: popup for unknown number', documentExists(w));
 if (documentExists(w)) {
   const p = w.document.getElementById('gl_popup');
-  check('popup design preserved (ALERT + Register link)', /ALERT/.test(p.innerHTML) && /\/login#register/.test(p.innerHTML));
-  const link = p.querySelector('a[href*="register"]');
+  const proot = p;
+  check('popup design preserved (ALERT + Register link)', /ALERT/.test(proot.innerHTML) && /\/login#register/.test(proot.innerHTML));
+  const link = proot.querySelector('a[href*="register"]');
   link.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   await wait(150);
   check('popup Register link works (popup closed, hash -> register)', !documentExists(w) && w.location.hash.indexOf('register') >= 0, w.location.hash);
@@ -54,22 +55,24 @@ w = make('https://gbgm.live/home#g=wingo',
   '<!doctype html><html><body><div class="balc"><span class="balv">150</span></div></body></html>');
 await wait(1200);
 let bar = w.document.getElementById('gl_bar');
-check('wingo low balance: lock overlay', !!bar && !!bar.querySelector('.lock'));
-check('wingo: Virtual Deposit label', !!bar && /VIRTUAL DEPOSIT/.test(bar.textContent));
-check('wingo: Unlock button', !!bar && /UNLOCK/i.test(bar.querySelector('#dep')?.textContent || ''));
-const btn = bar.querySelector('#dep');
+let sr = bar;
+check('wingo low balance: lock overlay', !!sr && !!sr.querySelector('.lock'));
+check('wingo: Virtual Deposit label', !!sr && /VIRTUAL DEPOSIT/.test(sr.textContent));
+check('wingo: Unlock button', !!sr && /UNLOCK/i.test(sr.querySelector('#dep')?.textContent || ''));
+const btn = sr.querySelector('#dep');
 btn.click();
 await wait(100);
-check('unlock: shake + voice', !!bar.querySelector('.lock.shake') && /300 rupay deposit/.test((w.__spoken || []).join(' ')), JSON.stringify(w.__spoken));
+check('unlock: shake + voice', !!sr.querySelector('.lock.shake') && /300 rupay deposit/.test((w.__spoken || []).join(' ')), JSON.stringify(w.__spoken));
 
 // 4b. wingo with enough balance -> open bar, no lock
 w = make('https://gbgm.live/home#g=wingo',
   '<!doctype html><html><body><div class="balc"><span class="balv">500</span></div></body></html>');
 await wait(1200);
 bar = w.document.getElementById('gl_bar');
-check('wingo balance>=300: open overlay (no lock)', !!bar && !bar.querySelector('.lock'));
-check('wingo: header shows mode', !!bar && /30S|1MIN|3MIN|5MIN/.test(bar.querySelector('#mode')?.textContent || ''), bar?.querySelector('#mode')?.textContent);
-check('wingo: period + timer present', !!bar && /#/.test(bar.querySelector('#per')?.textContent || '') && /\d\d:\d\d/.test(bar.querySelector('#tm')?.textContent || ''));
+sr = bar;
+check('wingo balance>=300: open overlay (no lock)', !!sr && !sr.querySelector('.lock'));
+check('wingo: header shows mode', !!sr && /30S|1MIN|3MIN|5MIN/.test(sr.querySelector('#mode')?.textContent || ''), sr?.querySelector('#mode')?.textContent);
+check('wingo: period + timer present', !!sr && /#/.test(sr.querySelector('#per')?.textContent || '') && /\d\d:\d\d/.test(sr.querySelector('#tm')?.textContent || ''));
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
