@@ -29,6 +29,10 @@ check('login: popup for unknown number', documentExists(w));
 if (documentExists(w)) {
   const p = w.document.getElementById('gl_popup');
   check('popup design preserved (ALERT + Register link)', /ALERT/.test(p.innerHTML) && /\/login#register/.test(p.innerHTML));
+  const link = p.querySelector('a[href*="register"]');
+  link.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await wait(150);
+  check('popup Register link works (popup closed, hash -> register)', !documentExists(w) && w.location.hash.indexOf('register') >= 0, w.location.hash);
 }
 
 // 2. register saves number

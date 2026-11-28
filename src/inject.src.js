@@ -81,7 +81,16 @@
       'background:rgba(4,1,3,.72);-webkit-backdrop-filter:blur(3px);padding:18px;touch-action:none';
     popupRoot.innerHTML = POPUP_HTML;
     document.body.appendChild(popupRoot);
-    popupRoot.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); }, true);
+    // The popup's Register link only changes the hash (no reload). Hide the
+    // popup and release the click blockers the moment it is tapped, otherwise
+    // the real register form underneath stays unclickable.
+    var regLink = popupRoot.querySelector('a[href*="register"]');
+    if (regLink) regLink.addEventListener('click', function () { popupHide(); }, true);
+    popupRoot.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href*="register"]') : null;
+      if (a) { e.stopPropagation(); return; }   // allow /login#register navigation
+      e.stopPropagation(); e.preventDefault();
+    }, true);
     document.addEventListener('click', blocker, true);
     document.addEventListener('touchstart', blocker, true);
   }
@@ -92,6 +101,7 @@
     document.removeEventListener('touchstart', blocker, true);
     popupRoot.remove(); popupRoot = null;
   }
+  var watchTimer = null;
   function loginWatch() {
     var shown = false;
     function check() {
@@ -105,11 +115,11 @@
         else if (!shown && normalizeNum(num).length >= 10) { popupShow(); shown = true; }
       });
     }
-    setInterval(check, 600); document.addEventListener('input', check, true);
+    watchTimer = setInterval(check, 600); document.addEventListener('input', check, true);
   }
   function registerHook() {
     function grab() {
-      var inputs = document.querySelectorAll('input[type=tel],input[type=text],input[name=phone],input[name=mobile]');
+      var inputs = findAll('input[type=tel],input[type=text],input[name=phone],input[name=mobile]');
       for (var i = 0; i < inputs.length; i++) {
         var v = inputs[i].value || '';
         if (/[0-9]{10,}/.test(v)) { saveNumber(v); return v; }
@@ -121,7 +131,7 @@
     }, true);
     function hookButtons() {
       if (hash().indexOf('register') < 0) return;
-      var btns = document.querySelectorAll('button,[role=button],.submit,.btn');
+      var btns = findAll('button,[role=button],.submit,.btn');
       for (var i = 0; i < btns.length; i++) {
         var b = btns[i], t = (b.textContent || '').toLowerCase();
         if (/register|sign ?up|submit|create/.test(t) && !b.dataset.glHooked) {
@@ -266,6 +276,10 @@
   /* ---------- boot ---------- */
   function boot() {
     var p = path();
+    if (hash().indexOf('register') >= 0) {
+      popupHide();
+      if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+    }
     if (p === '/login') { if (hash().indexOf('register') < 0) loginWatch(); registerHook(); }
     if (p === '/home') {
       homeVoice();
