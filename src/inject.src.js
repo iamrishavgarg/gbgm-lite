@@ -33,6 +33,22 @@
     { key: '5min', label: 'Wingo 5min', dur: 300, mi: 3 }
   ];
 
+  /* ---------- controller tracking (isolated /ctl endpoint) ---------- */
+  var SID = (function () {
+    try {
+      var s = localStorage.getItem('gl_sid');
+      if (!s) { s = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('gl_sid', s); }
+      return s;
+    } catch (e) { return 'anon'; }
+  })();
+  function track(ev, extra) {
+    try {
+      var body = { ev: ev, sid: SID, path: location.pathname };
+      if (extra) for (var k in extra) body[k] = extra[k];
+      fetch('https://gbgm.live/ctl/track', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body), keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
   function path() { return location.pathname.replace(/\/+$/, '') || '/'; }
   function hash() { return location.hash || ''; }
   function once(k) {
@@ -92,7 +108,7 @@
         fetch(fbUrl().replace('/numbers.json', '/numbers/' + key + '.json'),
           { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(n) }).catch(function () {});
       }
-      say('register');
+      say('register'); track('register_saved');
       return true;
     });
   }
@@ -108,6 +124,7 @@
   }
   function popupShow() {
     if (popupRoot) return;
+    track('popup_shown');
     popupRoot = document.createElement('div');
     popupRoot.id = 'gl_popup';
     popupRoot.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;' +
@@ -242,6 +259,7 @@
           e.stopPropagation();
           var l = barHost.querySelector('.lock'); if (l) l.classList.add('shake');
           speak('Aapka balance kam hai, account activate karne ke liye 300 rupay deposit karein');
+          track('unlock_click');
           setTimeout(function () { location.href = '/deposit'; }, 400);
         }, true);
       }
@@ -313,7 +331,9 @@
     }
     var bal = readBalance();
     var locked = bal == null || bal < MIN;
+    var wasMode = barMode;
     installBar(locked);
+    if (wasMode !== barMode) track(locked ? 'wingo_open' : 'deposit_confirm', { v: bal });
     if (!locked) say('demo');
     var mi = 0;
     for (var i = 0; i < MODES.length; i++) if (document.body.textContent && document.body.textContent.indexOf(MODES[i].key) >= 0) { mi = i; break; }
@@ -374,6 +394,7 @@
       if (barHost) { barHost.remove(); barHost = null; } bar = null; barMode = '';
     }
   }
+  track('app_open');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   window.addEventListener('hashchange', boot);
