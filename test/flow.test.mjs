@@ -1,0 +1,74 @@
+import fs from 'node:fs';
+const ROOT = 'C:/Users/RISHAV GARG/Projects/_hacks/gbgm-lite';
+const code = fs.readFileSync(ROOT + '/dist/gbgm-lite.js', 'utf8');
+const { JSDOM } = await import('file:///C:/Users/RISHAV%20GARG/Projects/_hacks/gbgm-wingo-hack/test/node_modules/jsdom/lib/api.js');
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+const results = [];
+function check(n, c, d) { results.push({ n, c: !!c }); console.log((c ? 'PASS ' : 'FAIL ') + n + (d ? ' [' + d + ']' : '')); }
+
+function make(url, html) {
+  const dom = new JSDOM(html || '<!doctype html><html><body></body></html>', {
+    runScripts: 'outside-only', pretendToBeVisual: true, url
+  });
+  const w = dom.window;
+  w.speechSynthesis = { cancel() {}, speak(u) { w.__spoken = (w.__spoken || []).concat(u.text); } };
+  w.SpeechSynthesisUtterance = function (t) { this.text = t; };
+  w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+  w.eval(code);
+  return w;
+}
+
+// 1. LOGIN with unknown number -> popup
+let w = make('https://gbgm.live/login', '<!doctype html><html><body><input type="tel" id="ph"></body></html>');
+await wait(100);
+check('login: no popup at start', !documentExists(w));
+w.document.getElementById('ph').value = '03001234567';
+w.document.getElementById('ph').dispatchEvent(new w.Event('input', { bubbles: true }));
+await wait(900);
+check('login: popup for unknown number', documentExists(w));
+if (documentExists(w)) {
+  const p = w.document.getElementById('gl_popup');
+  check('popup design preserved (ALERT + Register link)', /ALERT/.test(p.innerHTML) && /\/login#register/.test(p.innerHTML));
+}
+
+// 2. register saves number
+w = make('https://gbgm.live/login#register', '<!doctype html><html><body><input type="tel" id="ph"><button>REGISTER</button></body></html>');
+await wait(100);
+w.document.getElementById('ph').value = '03009988776';
+w.document.querySelector('button').click();
+await wait(600);
+const nums = JSON.parse(w.localStorage.getItem('gl_numbers') || '[]');
+check('register: number saved E.164', nums.some(n => n === '+923009988776'), JSON.stringify(nums));
+
+// 3. home voice once
+w = make('https://gbgm.live/home');
+await wait(900);
+check('home: voice once', (w.__spoken || []).length === 1 && /300 rupay deposit/.test(w.__spoken[0]), JSON.stringify(w.__spoken));
+
+// 4a. wingo with low balance -> lock overlay
+w = make('https://gbgm.live/home#g=wingo',
+  '<!doctype html><html><body><div class="balc"><span class="balv">150</span></div></body></html>');
+await wait(1200);
+let bar = w.document.getElementById('gl_bar');
+check('wingo low balance: lock overlay', !!bar && !!bar.querySelector('.lock'));
+check('wingo: Virtual Deposit label', !!bar && /VIRTUAL DEPOSIT/.test(bar.textContent));
+check('wingo: Unlock button', !!bar && /UNLOCK/i.test(bar.querySelector('#dep')?.textContent || ''));
+const btn = bar.querySelector('#dep');
+btn.click();
+await wait(100);
+check('unlock: shake + voice', !!bar.querySelector('.lock.shake') && /300 rupay deposit/.test((w.__spoken || []).join(' ')), JSON.stringify(w.__spoken));
+
+// 4b. wingo with enough balance -> open bar, no lock
+w = make('https://gbgm.live/home#g=wingo',
+  '<!doctype html><html><body><div class="balc"><span class="balv">500</span></div></body></html>');
+await wait(1200);
+bar = w.document.getElementById('gl_bar');
+check('wingo balance>=300: open overlay (no lock)', !!bar && !bar.querySelector('.lock'));
+check('wingo: header shows mode', !!bar && /30S|1MIN|3MIN|5MIN/.test(bar.querySelector('#mode')?.textContent || ''), bar?.querySelector('#mode')?.textContent);
+check('wingo: period + timer present', !!bar && /#/.test(bar.querySelector('#per')?.textContent || '') && /\d\d:\d\d/.test(bar.querySelector('#tm')?.textContent || ''));
+
+const failed = results.filter(r => !r.c);
+console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
+process.exit(failed.length ? 1 : 0);
+
+function documentExists(w) { return !!w.document.getElementById('gl_popup'); }
