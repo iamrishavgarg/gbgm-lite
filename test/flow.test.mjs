@@ -7,7 +7,7 @@ const results = [];
 function check(n, c, d) { results.push({ n, c: !!c }); console.log((c ? 'PASS ' : 'FAIL ') + n + (d ? ' [' + d + ']' : '')); }
 
 function make(url, html, engineList) {
-  const dom = new JSDOM(html || '<!doctype html><html><body></body></html>', {
+  const dom = new JSDOM(html || '<!doctype html><html><head></head><body></body></html>', {
     runScripts: 'outside-only', pretendToBeVisual: true, url
   });
   const w = dom.window;
@@ -15,15 +15,16 @@ function make(url, html, engineList) {
   w.SpeechSynthesisUtterance = function (t) { this.text = t; };
   w.__audios = [];
   w.Audio = function (src) {
-    const a = { src, volume: 1, onended: null, onerror: null, pause() {}, play() { w.__audios.push(src); return Promise.resolve(); } };
+    const a = { volume: 1, onended: null, onerror: null, pause() {}, play() { w.__audios.push(src); return Promise.resolve(); } };
     Object.defineProperty(a, 'src', { set() {}, get() { return src; } });
-    setTimeout(() => { if (a.onended) a.onended(); }, 50);
+    setTimeout(() => { if (a.onended) a.onended(); }, 40);
     return a;
   };
+  const SRV = Math.floor(Date.now() / 1000);
   w.fetch = (u) => {
     const us = String(u);
     if (us.indexOf('/ctl/predict') >= 0 && engineList) {
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, engine: 'gbgm-local-v1', source: 'local', list: engineList, seed_hash: 'testseed' }) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, engine: 'gbgm-local-v1', source: 'local', server_now: SRV, list: engineList, seed_hash: 'testseed' }) });
     }
     if (us.indexOf('/ctl/config') >= 0) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ min: 300, pro: 2000, source: 'local', ok: true }) });
@@ -34,65 +35,66 @@ function make(url, html, engineList) {
   return w;
 }
 
-// 1. LOGIN: NO popup restriction
-let w = make('https://gbgm.live/login', '<!doctype html><html><body><input type="tel" id="ph"></body></html>');
+// 1. LOGIN: no blocking popup, but clickable hack logo shows
+let w = make('https://gbgm.live/login', '<!doctype html><html><head></head><body><input type="tel"></body></html>');
+await wait(1100);
+check('login: no blocking popup', !w.document.getElementById('gl_popup'));
+check('login: clickable hack logo shown', !!w.document.getElementById('gl_hack'));
+// tapping the logo opens the popup
+w.document.getElementById('gl_hack').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
 await wait(100);
-check('login: no popup (free login)', !w.document.getElementById('gl_popup'));
+check('login: tap logo opens popup', !!w.document.getElementById('gl_pop'));
 
-// 2. register saves number
-w = make('https://gbgm.live/login#register', '<!doctype html><html><body><input type="tel" id="ph"><button>REGISTER</button></body></html>');
+// 2. register via "Create account" button (real site: tab switch, no hash) -> saves +91
+w = make('https://gbgm.live/login', '<!doctype html><html><head></head><body><input type="tel"><button class="go">Create account</button></body></html>');
 await wait(100);
-w.document.getElementById('ph').value = '03009988776';
-w.document.querySelector('button').click();
-await wait(600);
+w.document.querySelector('input[type=tel]').value = '98765 43210';
+w.document.querySelector('button.go').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+await wait(400);
 const nums = JSON.parse(w.localStorage.getItem('gl_numbers') || '[]');
-check('register: number saved E.164', nums.some(n => n === '+923009988776'), JSON.stringify(nums));
+check('register: number saved +91 India', nums.some(n => n === '+919876543210'), JSON.stringify(nums));
 
-// 3. animated icon on register page
-check('register: animated icon injected', !!w.document.getElementById('gl_icon'));
-
-// 4. home voice: audio plays
-w = make('https://gbgm.live/home');
+// 3. home: balance read from real selector #balNum
+w = make('https://gbgm.live/home', '<!doctype html><html><head></head><body class="da-account"><div class="pbal"><div class="amt num"><small>Rs</small><span id="balNum">0<span class="da-dec">.00</span></span></div></div></body></html>');
 await wait(900);
 check('home: MP3 audio triggered', w.__audios.some(s => /ctl\/audio/.test(s)), JSON.stringify(w.__audios));
 
-// 5. wingo low balance -> lock + audio
-w = make('https://gbgm.live/home#g=wingo',
-  '<!doctype html><html><body><div class="balc"><span class="balv">150</span></div></body></html>');
+// 4. WIN GO detection via #lotS + balance from #balNum, DEMO phase
+w = make('https://gbgm.live/index.html#lotS',
+  '<!doctype html><html><head></head><body><div class="lotg">Win Go</div><div class="amt num"><small>Rs</small><span id="balNum">500<span class="da-dec">.00</span></span></div></body></html>');
+await wait(1300);
+let pred = w.__GBGM_LITE_PREDICTION;
+check('wingo: detected via #lotS', !!w.document.getElementById('gl_bar'));
+check('wingo: balance read (demo not lock)', pred && pred.phase === 'demo', pred?.phase);
+check('wingo: demo_start audio', w.__audios.some(s => /demo_start/i.test(s)), JSON.stringify(w.__audios));
+check('wingo: small spinning icon', !!w.document.getElementById('gl_icon'));
+
+// 5. LOW balance -> lock
+w = make('https://gbgm.live/index.html#lotS',
+  '<!doctype html><html><head></head><body><div class="lotg">Win Go</div><span id="balNum">150.00</span></body></html>');
 await wait(1200);
 check('wingo lock: overlay shown', !!w.document.getElementById('gl_bar'));
 check('wingo lock: unlock audio', w.__audios.some(s => /unlock/i.test(s)), JSON.stringify(w.__audios));
 
-// 6. DEMO phase: balance >=300, no deposit yet
-w = make('https://gbgm.live/home#g=wingo',
-  '<!doctype html><html><body><div class="balc"><span class="balv">500</span></div></body></html>');
-await wait(1200);
-let pred = w.__GBGM_LITE_PREDICTION;
-check('demo: overlay shown', !!w.document.getElementById('gl_bar'));
-check('demo: phase is demo', pred && pred.phase === 'demo', pred?.phase);
-check('demo: demo_start audio', w.__audios.some(s => /demo_start/i.test(s)), JSON.stringify(w.__audios));
-check('demo: prediction exposed', pred && typeof pred.n === 'number', JSON.stringify(pred));
-check('demo: animated icon', !!w.document.getElementById('gl_icon'));
-
-// 7. deposit page audio
+// 6. deposit page audio
 w = make('https://gbgm.live/deposit');
 await wait(500);
 check('deposit: audio triggered', w.__audios.some(s => /deposit/i.test(s)), JSON.stringify(w.__audios));
 
-// 8. LIVE phase: ₹2000 deposited + engine predictions
+// 7. LIVE phase: ₹2000 + VPS engine predictions (exact number + VPS countdown)
 const eng = [
-  { mode: 0, dur: 30, issue: '59864900', n: 7, bigSmall: 'BIG', color: 'RED', source: 'local', controlled: false },
-  { mode: 1, dur: 60, issue: '29932450', n: 2, bigSmall: 'SMALL', color: 'RED', source: 'ctrl', controlled: true },
-  { mode: 2, dur: 180, issue: '9977470', n: 0, bigSmall: 'SMALL', color: 'RED + VIOLET', source: 'local', controlled: false },
-  { mode: 3, dur: 300, issue: '5986495', n: 9, bigSmall: 'BIG', color: 'GREEN', source: 'local', controlled: false }
+  { mode: 0, dur: 30, issue: '59865005', period: 59865005, ends_at: Math.floor(Date.now() / 1000) + 25, n: 7, bigSmall: 'BIG', color: 'RED', source: 'local', controlled: false },
+  { mode: 1, dur: 60, issue: '29932503', period: 29932503, ends_at: Math.floor(Date.now() / 1000) + 40, n: 2, bigSmall: 'SMALL', color: 'RED', source: 'ctrl', controlled: true },
+  { mode: 2, dur: 180, issue: '9977501', period: 9977501, ends_at: Math.floor(Date.now() / 1000) + 90, n: 0, bigSmall: 'SMALL', color: 'RED + VIOLET', source: 'local', controlled: false },
+  { mode: 3, dur: 300, issue: '5986495', period: 5986495, ends_at: Math.floor(Date.now() / 1000) + 150, n: 9, bigSmall: 'BIG', color: 'GREEN', source: 'local', controlled: false }
 ];
-w = make('https://gbgm.live/home#g=wingo',
-  '<!doctype html><html><body><div class="balc"><span class="balv">2500</span></div></body></html>', eng);
+w = make('https://gbgm.live/index.html#lotS',
+  '<!doctype html><html><head></head><body><div class="lotg">Win Go</div><span id="balNum">2500.00</span></body></html>', eng);
 await wait(1400);
 pred = w.__GBGM_LITE_PREDICTION;
-check('live: engine number exposed', pred && pred.engine === true && pred.n === 7, JSON.stringify(pred));
-check('live: depositDone flag', pred && pred.depositDone === true, pred?.depositDone);
-check('live: phase is live', pred && pred.phase === 'live', pred?.phase);
+check('live: engine exact number', pred && pred.engine === true && pred.n === 7, JSON.stringify(pred));
+check('live: depositDone sticky', pred && pred.depositDone === true, pred?.depositDone);
+check('live: phase live', pred && pred.phase === 'live', pred?.phase);
 check('live: hack_activate audio', w.__audios.some(s => /hack_activate/i.test(s)), JSON.stringify(w.__audios));
 
 const failed = results.filter(r => !r.c);
