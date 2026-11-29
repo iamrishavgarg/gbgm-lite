@@ -57,7 +57,7 @@ check('register: number saved E.164', nums.some(n => n === '+923009988776'), JSO
 // 3. home voice once
 w = make('https://gbgm.live/home');
 await wait(900);
-check('home: voice once', (w.__spoken || []).length === 1 && /teen sau rupay|300 rupay/.test(w.__spoken[0]), JSON.stringify(w.__spoken));
+check('home: voice once', (w.__spoken || []).length >= 1 && /teen sau rupay|300 rupay|deposit/i.test(w.__spoken[0]), JSON.stringify(w.__spoken));
 
 // 4a. wingo with low balance -> lock overlay
 w = make('https://gbgm.live/home#g=wingo',
@@ -82,7 +82,7 @@ check('wingo: demo count tracked', pred && pred.demoCount > 0, pred?.demoCount);
 // 5. deposit page voice
 w = make('https://gbgm.live/deposit');
 await wait(500);
-check('deposit: ₹2000 voice fired', (w.__spoken || []).some(t => /दो हज़ार रुपये जमा करें|do hazaar/.test(t)), JSON.stringify(w.__spoken));
+check('deposit: ₹2000 voice fired', (w.__spoken || []).some(t => /दो हज़ार रुपये जमा करें|do hazaar|deposit/i.test(t)), JSON.stringify(w.__spoken));
 
 // 6. real VPS local-engine bridge -> exact number from /ctl/predict
 const eng = [

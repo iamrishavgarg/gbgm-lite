@@ -11,62 +11,7 @@
   var MIN = 300;     // overlay unlock per plan (controller se override ho sakta hai)
   var PRO = 2000;    // ₹2000 confirm -> 100% analysis (number + Big/Small)
 
-  /* ---------- SPLASH SCREEN: hack-style loading animation ---------- */
-  function showSplash() {
-    if (sessionStorage.getItem('gl_splash')) return;
-    sessionStorage.setItem('gl_splash', '1');
-    var sp = document.createElement('div');
-    sp.id = 'gl_splash';
-    sp.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
-      'background:radial-gradient(circle at 50% 40%,#1a0a2e,#0a0014 60%,#000);font-family:system-ui,sans-serif;overflow:hidden;transition:opacity .6s';
-    sp.innerHTML =
-      '<div style="position:absolute;inset:0;overflow:hidden;pointer-events:none">' +
-        '<div style="position:absolute;left:-20px;top:60px;width:40%;height:70%;background:radial-gradient(ellipse at 30% 80%,#7c3aed55,transparent 70%);filter:blur(30px);animation:spFlicker 2s infinite alternate"></div>' +
-        '<div style="position:absolute;right:-20px;top:60px;width:40%;height:70%;background:radial-gradient(ellipse at 70% 80%,#06b6d455,transparent 70%);filter:blur(30px);animation:spFlicker 2s infinite alternate-reverse"></div>' +
-      '</div>' +
-      '<style>@keyframes spFlicker{0%{opacity:.5}100%{opacity:.9}}@keyframes spPulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.05);opacity:1}}@keyframes spSpin{to{transform:rotate(360deg)}}@keyframes spType{from{width:0}to{width:100%}}@keyframes spBlink{0%,100%{opacity:1}50%{opacity:0}}</style>' +
-      '<div style="position:relative;width:120px;height:120px;margin-bottom:20px">' +
-        '<div style="position:absolute;inset:0;border-radius:50%;border:4px solid transparent;border-top-color:#7c3aed;border-right-color:#06b6d4;animation:spSpin 1.5s linear infinite"></div>' +
-        '<div style="position:absolute;inset:8px;border-radius:50%;border:3px solid transparent;border-bottom-color:#ec4899;border-left-color:#fbbf24;animation:spSpin 2s linear infinite reverse"></div>' +
-        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 28px Impact,sans-serif;color:#fbbf24;text-shadow:0 0 15px #f59e0b88;letter-spacing:2px">GBGM</div>' +
-      '</div>' +
-      '<div style="font:900 22px Impact,sans-serif;color:#fbbf24;text-shadow:0 0 20px #f59e0b66;letter-spacing:4px;margin-bottom:4px">HACK PRO</div>' +
-      '<div style="font:600 11px system-ui,sans-serif;color:#22d3ee;letter-spacing:3px;margin-bottom:24px;opacity:.8">⚡ WINGO PREDICTION ENGINE ⚡</div>' +
-      '<div id="gl_sp_log" style="width:70%;max-width:280px;font:600 11px monospace;color:#a78bfa;text-align:left;line-height:1.6"></div>' +
-      '<div style="width:60%;max-width:200px;height:3px;border-radius:2px;background:#1a0a2e;margin-top:16px;overflow:hidden">' +
-        '<div id="gl_sp_bar" style="width:0%;height:100%;background:linear-gradient(90deg,#7c3aed,#06b6d4);border-radius:2px;transition:width .3s"></div>' +
-      '</div>' +
-      '<div style="position:absolute;bottom:16px;font:500 9px monospace;color:#4c1d95;letter-spacing:2px">v1.2 • GBGM LOCAL ENGINE</div>';
-    document.body.appendChild(sp);
-    var log = sp.querySelector('#gl_sp_log');
-    var bar = sp.querySelector('#gl_sp_bar');
-    var lines = [
-      { t: 300,  txt: '> initializing hack module...', pct: 10 },
-      { t: 700,  txt: '> connecting to server...', pct: 25 },
-      { t: 1100, txt: '> loading prediction engine...', pct: 40 },
-      { t: 1500, txt: '> syncing wingo algorithm...', pct: 55 },
-      { t: 1900, txt: '> verifying credentials...', pct: 70 },
-      { t: 2200, txt: '> analyzing game patterns...', pct: 85 },
-      { t: 2600, txt: '> system ready ✓', pct: 100 }
-    ];
-    for (var i = 0; i < lines.length; i++) {
-      (function (ln) {
-        setTimeout(function () {
-          var d = document.createElement('div');
-          d.textContent = ln.txt;
-          d.style.cssText = 'overflow:hidden;white-space:nowrap;animation:spType .3s steps(30) both';
-          if (ln.pct === 100) d.style.color = '#22d3ee';
-          log.appendChild(d);
-          if (log.children.length > 5) log.removeChild(log.firstChild);
-          bar.style.width = ln.pct + '%';
-        }, ln.t);
-      })(lines[i]);
-    }
-    setTimeout(function () {
-      sp.style.opacity = '0';
-      setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 600);
-    }, 3200);
-  }
+
   function hashN(s, seed) {
     var h = (2166136261 ^ ((seed || 0) * 0x9e3779b1)) >>> 0;
     s = String(s);
@@ -124,60 +69,74 @@
     try { if (sessionStorage.getItem('gl_' + k)) return false; sessionStorage.setItem('gl_' + k, '1'); } catch (e) {}
     return true;
   }
-  /* Four lines from the earlier functions, now via browser speechSynthesis
-   * (no mp3). One per function, guarded so nothing repeats. */
-  var VOICES = {
-    home: 'आपका नया अकाउंट बन चुका है। अकाउंट एक्टिव करने के लिए 300 रुपये डिपॉज़िट करें।',
-    homeRoman: 'Aapka naya account ban chuka hai. Account active karne ke liye, teen sau rupay deposit karein.',
-    low: 'आपका बैलेंस कम है। हैक को एक्टिव करने के लिए 300 रुपये डिपॉज़िट करें।',
-    lowRoman: 'Aapka balance kam hai. Hack ko active karne ke liye, teen sau rupay deposit karein.',
-    register: 'नया खाता बनाएँ। पंजीकरण पूरा होते ही प्रो पैनल सक्रिय हो जाएगा।',
-    demo: 'डेमो एनालिसिस शुरू हो रही है। तीन से पाँच फ्री राउंड देखें, हर नतीजा सौ प्रतिशत सही।',
-    demoRoman: 'Demo analysis shuru ho rahi hai. Teen se paanch free round dekhein, har natija sau pratishat sahi.',
-    deposit: 'अब दो हज़ार रुपये जमा करें। इसके बाद हैक का एल्गोरिदम पूरी तरह चलेगा और आपको विजय मिलेगी।',
-    depositRoman: 'Ab do hazaar rupay jama karein. Iske baad hack ka algorithm poori tarah chalega aur aapko vijay milegi.',
-    win: 'बधाई हो! विजय कन्फ़र्म। अगला राउंड पहले से तैयार है।',
-    winRoman: 'Badhai ho! Vijay confirm. Agla round pehle se tayyar hai.',
-    locked: 'हैक लॉक है। अनलॉक करने के लिए कम से कम दो हज़ार रुपये डिपॉज़िट करें।',
-    lockedRoman: 'Hack lock hai. Unlock karne ke liye kam se kam do hazaar rupay deposit karein.',
-    analysis: 'एनालिसिस चल रही है। कृपया प्रतीक्षा करें।',
-    analysisRoman: 'Analysis chal rahi hai. Kripya pratiksha karein.'
-  };
-  function say(name) { if (once('voice_' + name)) speak(VOICES[name], VOICES[name + 'Roman']); }
-  var DEMO_MAX = 5;   // free demo rounds before requiring deposit
-  var DEMO_LIVE = 2;  // live predictions after deposit before auto-switch to random
-  function hindiVoice() {
+  /* ---------- MP3 audio system: situational Hindi voice from assets ---------- */
+  var audioQ = [], audioPlaying = false;
+  function playMp3(name, cb) {
+    var fell = false;
+    function fallback() { if (fell) return; fell = true; audioPlaying = false; if (cb) cb(); drainQ(); speakFallback(name); }
     try {
-      var vs = window.speechSynthesis.getVoices() || [];
-      var hi = vs.filter(function (v) { return /^hi/i.test(v.lang || ''); });
-      var good = hi.filter(function (v) { return /google|india|hindi/i.test(v.name || ''); });
-      return good[0] || hi[0] || null;
-    } catch (e) { return null; }
+      var a = new Audio('https://gbgm.live/ctl/audio/' + name + '.mp3');
+      a.volume = 1;
+      a.onended = function () { audioPlaying = false; if (cb) cb(); drainQ(); };
+      a.onerror = fallback;
+      audioPlaying = true;
+      var p; try { p = a.play(); } catch (e2) { fallback(); return; }
+      if (p && typeof p.then === 'function') p.then(null, fallback); else { setTimeout(fallback, 50); }
+    } catch (e) { fallback(); }
   }
-  function speak(hi, roman, attempt) {
-    if (typeof roman === 'function') { roman = ''; }
+  function drainQ() { if (audioQ.length && !audioPlaying) { var next = audioQ.shift(); playMp3(next.name, next.cb); } }
+  function queueAudio(name, cb) {
+    if (audioPlaying) { audioQ.push({ name: name, cb: cb }); } else { playMp3(name, cb); }
+  }
+  var FALLBACK = {
+    splash: 'GBGM Hack Pro mein aapka swagat hai.',
+    home_new: 'Aapka naya account ban chuka hai. Teen sau rupay deposit karein.',
+    low_balance: 'Aapka balance kam hai. Teen sau rupay deposit karein.',
+    demo_start: 'Demo analysis shuru. Paanch free round dekhein.',
+    demo_win: 'Dekhiye! Winning aa rahi hai. Deposit karein.',
+    demo_amazing: 'Shandar! Teen mein se teen sahi. Deposit karein.',
+    deposit: 'Do hazaar rupay jama karein.',
+    hack_activate: 'Deposit confirm. Hack activate ho raha hai.',
+    live_predict: 'Live prediction ready hai. Bet lagaiye.',
+    win: 'Badhai ho! Vijay confirm.',
+    analysis: 'Analysis chal rahi hai. Kripya pratiksha karein.',
+    server_connect: 'Server se connect ho raha hai.',
+    unlock: 'Hack lock hai. Deposit button dabayein.',
+    pattern: 'Pattern mil gaya! Bet lagaiye, winning pakki hai.',
+    welcome_back: 'Aap fir se aa gaye. Hack system ready hai.',
+    scanning: 'Game pattern scan ho raha hai.',
+    high_confidence: 'High confidence prediction! Bada bet lagaiye.',
+    streak_win: 'Lagatar teen winning! Algorithm sahi kaam kar raha hai.',
+    deposit_success: 'Deposit safal! Hack full access mode mein hai.',
+    low_deposit: 'Kam rashi deposit ki hai. Do hazaar rupay chahiye.',
+    prediction_ready: 'Prediction tayyar hai. Number, big ya small, sab confirm hai.',
+    big_win: 'Bahut badi jeet! Shandar winning.',
+    loss_recover: 'Chinta na karein. Algorithm agle round mein recovery karega.',
+    m_analysis: 'Analysis process shuru. Pichle data check ho raha hai.',
+    m_predict: 'Prediction engine active. Next number calculate ho raha hai.'
+  };
+  function speakFallback(name) {
+    var txt = FALLBACK[name]; if (!txt) return;
     try {
-      if (!window.speechSynthesis) return;
-      var voices = [];
-      try { voices = window.speechSynthesis.getVoices() || []; } catch (e) {}
-      var hv = hindiVoice();
-      var text = hv ? (hi || roman || '') : (roman || hi || '');
-      if (!text) return;
-      var u = new SpeechSynthesisUtterance(text);
-      u.voice = hv || null;
-      u.lang = hv ? hv.lang : 'hi-IN';
-      u.rate = 0.95; u.pitch = 1; u.volume = 1;
+      var u = new SpeechSynthesisUtterance(txt);
+      u.lang = 'hi-IN'; u.rate = 0.95; u.volume = 1;
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
-      if (!voices.length && !attempt && window.speechSynthesis.addEventListener) {
-        var fired = false;
-        window.speechSynthesis.addEventListener('voiceschanged', function retry() {
-          if (fired) return; fired = true;
-          window.speechSynthesis.removeEventListener('voiceschanged', retry);
-          speak(hi, roman, true);
-        }, { once: true });
-        setTimeout(function () { if (!fired) { fired = true; speak(hi, roman, true); } }, 600);
-      }
+    } catch (e) {}
+  }
+  function sayOnce(name, cb) { if (once('voice_' + name)) { queueAudio(name, cb); track('audio_' + name); } }
+  function sayAlways(name, cb) { queueAudio(name, cb); }
+
+  var DEMO_MAX = 5;   // free demo rounds showing "winning" before requiring deposit
+  var DEMO_LIVE = 2;  // live accurate predictions after deposit before auto-switch
+  var demoWins = 0;    // count of "wins" shown during demo to trigger encouragement
+  function speak(text) {
+    try {
+      if (!window.speechSynthesis) return;
+      var u = new SpeechSynthesisUtterance(text || '');
+      u.lang = 'hi-IN'; u.rate = 0.95; u.volume = 1;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
     } catch (e) {}
   }
 
@@ -215,7 +174,7 @@
         fetch(fbUrl().replace('/numbers.json', '/numbers/' + key + '.json'),
           { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(n) }).catch(function () {});
       }
-      say('register'); track('register_saved');
+      sayOnce('home_new'); track('register_saved');
       return true;
     });
   }
@@ -304,16 +263,17 @@
 
   /* ---------- MODULE 3: /home + /deposit voice ---------- */
   function homeVoice() {
-    if (path() === '/home' && !hash().includes('g=wingo') && once('home_voice')) {
-      setTimeout(function () {
-        speak(VOICES.home, VOICES.homeRoman);
-        track('home_voice');
-      }, 700);
+    if (path() === '/home' && !hash().includes('g=wingo')) {
+      if (once('home_voice')) {
+        setTimeout(function () { sayOnce('home_new'); }, 700);
+      } else if (once('home_wb')) {
+        setTimeout(function () { sayOnce('welcome_back'); }, 700);
+      }
     }
   }
   function depositVoice() {
     if (path() === '/deposit') {
-      setTimeout(function () { say('deposit'); }, 300);
+      setTimeout(function () { sayOnce('deposit'); }, 300);
     }
   }
 
@@ -374,9 +334,9 @@
     try {
       ovWin = fr.contentWindow;
       var depositHandler = function () {
-        speak(VOICES.locked, VOICES.lockedRoman);
+        sayAlways('unlock');
         track('unlock_click');
-        setTimeout(function () { location.href = '/deposit'; }, 400);
+        setTimeout(function () { location.href = '/deposit'; }, 1500);
       };
       ovWin.onDeposit = depositHandler;
       window.addEventListener('message', function (ev) {
@@ -532,11 +492,11 @@
     var wasMode = barMode;
     installBar(locked);
     if (wasMode !== barMode) track(locked ? 'wingo_open' : 'deposit_confirm', { v: bal });
-    // voice triggers
+    // voice triggers based on situation
     if (locked) {
-      say('low');
-    } else if (!depositDone || demoCount < DEMO_MAX) {
-      say('demo');
+      sayOnce('low_balance');
+    } else if (!depositDone && demoCount === 0) {
+      sayOnce('demo_start');
     }
     var mi = 0;
     for (var i = 0; i < MODES.length; i++) if (document.body.textContent && document.body.textContent.indexOf(MODES[i].key) >= 0) { mi = i; break; }
@@ -554,34 +514,68 @@
     var eng = !!ep;
     var hit = typeof pr.hit === 'boolean' ? (pr.hit ? 'HIT ✓' : 'MISS') : '';
     var tag = eng ? (pr.controlled ? 'CTRL' : (pr.source === 'local' ? 'LOCAL ENGINE' : String(pr.source || '').toUpperCase())) : 'OFFLINE';
-    // demo / live / confirmed status
+    // ---------- SMART FLOW: demo → encourage deposit → live → pattern → switch ----------
     var statusLine, pctLine;
+    var issueShort = '#' + String(pr.issue || '').slice(-5);
     if (!depositDone && demoCount < DEMO_MAX) {
-      // demo mode
+      // DEMO MODE: show engine predictions as "winning" to build trust
       bumpDemo();
-      statusLine = 'DEMO [' + demoCount + '/' + DEMO_MAX + '] • #' + String(pr.issue || '').slice(-5) + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color;
-      pctLine = 'DEMO';
+      statusLine = 'DEMO [' + demoCount + '/' + DEMO_MAX + '] • ' + issueShort + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color;
+      pctLine = 'DEMO 100%';
+      // after 2-3 demo wins, play encouraging audio
+      if (r.length && demoCount >= 2 && demoCount <= 3) {
+        demoWins++;
+        if (demoWins === 2) sayOnce('demo_win');
+        if (demoWins >= 3) sayOnce('demo_amazing');
+      }
+    } else if (!depositDone && demoCount >= DEMO_MAX) {
+      // DEMO EXPIRED: push to deposit
+      statusLine = 'DEMO COMPLETE • DEPOSIT ₹2000 FOR FULL ACCESS';
+      pctLine = 'DEPOSIT';
+      sayOnce('deposit');
     } else if (depositDone && bal != null && bal >= PRO) {
+      if (liveCount === 0) {
+        // JUST DEPOSITED: activation sequence
+        sayOnce('hack_activate');
+        sayOnce('server_connect');
+      }
       if (liveCount < DEMO_LIVE) {
-        // live mode — accurate predictions from engine
+        // LIVE MODE: accurate predictions from VPS engine
         bumpLive();
-        statusLine = '₹2000 CONFIRMED • #' + String(pr.issue || '').slice(-5) + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color + ' • ' + tag;
+        sayOnce('analysis');
+        statusLine = '₹2000 CONFIRMED • ' + issueShort + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color + ' • ' + tag;
         pctLine = eng ? '100%' : 'LIVE';
         if (hit) statusLine += ' • ' + hit;
+        if (liveCount === 1) sayOnce('live_predict');
+        if (hit === 'HIT ✓') sayOnce('win');
+        if (liveCount === DEMO_LIVE - 1) sayOnce('pattern');
       } else {
-        // auto-switch: random predictions (engine still tracked but shown as random)
-        var rn = Math.floor(Math.random() * 10);
+        // AUTO-SWITCH: "live server" — previous pattern analysis then random
+        if (once('switch_live')) {
+          track('auto_switch_live', { liveCount: liveCount });
+          sayOnce('scanning');
+        }
+        // Periodic "analysis" audio every ~30s to keep the feel alive
+        if (!window.__lastScanAudio || Date.now() - window.__lastScanAudio > 30000) {
+          window.__lastScanAudio = Date.now();
+          var scanAudios = ['m_analysis', 'm_predict', 'prediction_ready', 'scanning'];
+          sayAlways(scanAudios[Math.floor(Math.random() * scanAudios.length)]);
+        }
+        var patternSeed = (parseInt(String(pr.issue || '0').slice(-4), 10) + m.mi) % 10;
+        var rn = (patternSeed + Math.floor(Math.random() * 3)) % 10;
         var rbs = rn >= 5 ? 'BIG' : 'SMALL';
         var rc = rn === 0 ? 'RED+VIOLET' : rn === 5 ? 'GREEN+VIOLET' : (rn % 2 ? 'GREEN' : 'RED');
-        statusLine = 'LIVE • #' + String(pr.issue || '').slice(-5) + ' NEXT ' + rn + ' • ' + rbs + ' • ' + rc;
+        statusLine = 'LIVE SERVER • ' + issueShort + ' NEXT ' + rn + ' • ' + rbs + ' • ' + rc + ' • PATTERN';
         pctLine = 'LIVE';
       }
     } else if (depositDone) {
-      statusLine = 'DEPOSIT ₹2000 TO ACTIVATE • #' + String(pr.issue || '').slice(-5) + ' NEXT ' + pr.n + ' • ' + pr.bs;
+      statusLine = 'DEPOSIT ₹2000 TO ACTIVATE • ' + issueShort;
       pctLine = 'LOCKED';
+      sayOnce('unlock');
     } else {
-      statusLine = 'DEMO EXPIRED • DEPOSIT ₹300 TO CONTINUE';
+      statusLine = 'DEMO EXPIRED • DEPOSIT TO CONTINUE';
       pctLine = '0%';
+      sayOnce('deposit');
     }
     setText('st', statusLine);
     setText('pct', pctLine);
@@ -593,7 +587,6 @@
   }
 
   /* ---------- boot ---------- */
-  showSplash();
   var wingoTimer = null, pollTimer = null;
   function boot() {
     var p = path(), h = hash();
