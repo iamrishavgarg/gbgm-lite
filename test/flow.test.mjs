@@ -186,7 +186,7 @@ if (fi) {
 check('popup: English copy', code.indexOf('Create an account with a fresh number') > -1);
 check('proof: English copy', code.indexOf('deposited ') > -1 && code.indexOf('and won ') > -1);
 
-// 16. v3.4 SkyPaths shell: live VPS data drawn ON TOP of the real GBGM board
+// 16. v4.0 FINAL: real GBGM login/dashboard + live VPS HUD on the real board
 const skyRoot = ROOT + '/tools/sky_gbgm/assets/sky';
 const skySplash = fs.readFileSync(skyRoot + '/splash.html', 'utf8');
 check('sky splash: silent startup', !/new Audio|\.mp3|Audio\(/.test(skySplash));
@@ -203,7 +203,10 @@ check('sky overlay: silent tap card', /card\(\);/.test(skyEnd) && !/voice\(/.tes
 const skySmali = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8');
 check('sky native: GBGM WebView linked', /gbgm\.live/.test(skySmali) && !/92pak99/.test(skySmali));
 check('sky native: Wingo board routes to overlay', /const-string v6, "wingo"/.test(skySmali) && /const-string v6, "lots"/.test(skySmali));
-check('sky native: v3.4 version', /versionName: 3\.4/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')));
+check('sky native: real GBGM login/dashboard URLs', /gbgm\.live\/#\/login/.test(skySmali) && /gbgm\.live\/#\//.test(skySmali));
+check('sky native: custom login/main overlay removed', (skySmali.match(/const-string p1, "blank\.html"/g) || []).length === 2 && !/const-string p1, "login-register-path\.html"/.test(skySmali) && !/const-string p1, "main-path\.html"/.test(skySmali));
+check('sky blank overlay: present', /background:transparent/.test(fs.readFileSync(skyRoot + '/blank.html', 'utf8')));
+check('sky native: v4.0 version', /versionName: 4\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')));
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
