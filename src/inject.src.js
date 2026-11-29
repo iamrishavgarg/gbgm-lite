@@ -94,7 +94,7 @@
     if (!p) { _onDone(); return; }
     _busy = true;
     try {
-      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3';
+      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3?v=m2';  // v=m2 = male-voice set
       try { p.currentTime = 0; } catch (e3) {}
       var pr = p.play();
       if (pr && typeof pr.then === 'function') pr.then(null, function () { _onDone(); });
@@ -513,8 +513,8 @@
     } else {
       /* ----- RANDOM: pattern-based, periodic analysis audio ----- */
       if (once('phase_random')) sayOnce('scanning');
-      // periodic male voice analysis audio every ~45s
-      if (!window.__lastScanTs || Date.now() - window.__lastScanTs > 45000) {
+      // periodic male-voice analysis audio every ~60s (not constant)
+      if (!window.__lastScanTs || Date.now() - window.__lastScanTs > 60000) {
         window.__lastScanTs = Date.now();
         var sa = ['m_analysis', 'm_predict'];
         sayAlways(sa[Math.floor(Math.random() * sa.length)]);
@@ -574,7 +574,9 @@
       '#gl_pop .big img{width:90px;height:90px;border-radius:50%;box-shadow:0 0 28px rgba(147,51,234,.8)}' +
       '#gl_pop .big .r1{position:absolute;inset:-4px;border-radius:50%;border:2.5px solid transparent;border-top-color:#06b6d4;border-right-color:#9333ea;animation:gl-spin 1.6s linear infinite}' +
       '#gl_pop h2{margin:0 0 6px;font:900 22px/1.1 Arial,sans-serif;background:linear-gradient(90deg,#ffc13d,#fff,#06b6d4);-webkit-background-clip:text;background-clip:text;color:transparent}' +
-      '#gl_pop .sub{margin:0 0 16px;color:#c9b6e8;font:600 12.5px/1.45 Arial,sans-serif}' +
+      '#gl_pop .sub{margin:0 0 12px;color:#c9b6e8;font:600 12.5px/1.45 Arial,sans-serif}' +
+      '#gl_pop .feat{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 16px}' +
+      '#gl_pop .feat span{font:700 10.5px/1 Arial,sans-serif;color:#6ee7b7;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);padding:5px 9px;border-radius:20px}' +
       '#gl_pop .cta{display:block;width:100%;padding:13px;border:0;border-radius:14px;font:800 15px/1 Arial,sans-serif;color:#fff;cursor:pointer;' +
       'background:linear-gradient(100deg,#9333ea,#06b6d4);box-shadow:0 6px 18px rgba(147,51,234,.5)}' +
       '#gl_pop .cta:active{transform:translateY(1px)}' +
@@ -629,7 +631,6 @@
   function openHackPop() {
     if (hackPop) return;
     track('hacklogo_click');
-    sayOnce('welcome_back');
     hackPop = document.createElement('div');
     hackPop.id = 'gl_pop';
     hackPop.innerHTML =
@@ -637,7 +638,8 @@
       '<button class="x" aria-label="Close">×</button>' +
       '<div class="big"><span class="r1"></span><img src="' + LOGO_URL + '" alt="GBGM" onerror="this.style.display=\'none\'"></div>' +
       '<h2>GBGM HACK PRO</h2>' +
-      '<p class="sub">Naye mobile number se account register karein aur Win Go prediction hack activate karein. Hack aapke VPS server se live connected hai.</p>' +
+      '<p class="sub">Win Go prediction engine · VPS server se live connected.<br>Naye number se account banaye aur hack activate karein.</p>' +
+      '<div class="feat"><span>✓ 30s · 1m · 3m · 5m</span><span>✓ Number + Color</span><span>✓ Live Engine</span></div>' +
       '<button class="cta">REGISTER &amp; ACTIVATE →</button>' +
       '</div>';
     hackPop.addEventListener('click', function (e) {
