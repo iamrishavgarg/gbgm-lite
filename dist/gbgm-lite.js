@@ -94,7 +94,7 @@
     if (!p) { _onDone(); return; }
     _busy = true;
     try {
-      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3?v=m3';  // v=m3 = Hinglish male set
+      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3?v=m4';  // v=m4 = FINAL Hinglish male set
       try { p.currentTime = 0; } catch (e3) {}
       var pr = p.play();
       if (pr && typeof pr.then === 'function') pr.then(null, function () { _onDone(); });
@@ -200,12 +200,14 @@
   }
 
   /* ---------- round counters: track actual period changes, not ticks ---------- */
-  function ssGet(k, def) { try { var v = sessionStorage.getItem('gl_' + k); return v != null ? parseInt(v, 10) || 0 : def; } catch (e) { return def; } }
+  // ssGet returns the RAW value — never parseInt here: period ids are strings.
+  function ssGet(k, def) { try { var v = sessionStorage.getItem('gl_' + k); return v != null ? v : def; } catch (e) { return def; } }
   function ssSet(k, v) { try { sessionStorage.setItem('gl_' + k, String(v)); } catch (e) {} }
-  var demoRounds = ssGet('demo_r', 0);       // completed demo rounds
-  var liveRounds = ssGet('live_r', 0);       // completed live rounds after deposit
-  var depositDone = ssGet('dep_done', 0) === 1;  // sticky: once ₹2000 deposited
-  var lastPeriod = ssGet('last_per', '');     // track period changes for round counting
+  function ssNum(k) { var n = parseInt(ssGet(k, '0'), 10); return isNaN(n) ? 0 : n; }
+  var demoRounds = ssNum('demo_r');       // completed demo rounds
+  var liveRounds = ssNum('live_r');       // completed live rounds after deposit
+  var depositDone = ssGet('dep_done', '0') === '1';  // sticky: once ₹2000 deposited
+  var lastPeriod = ssGet('last_per', '');     // track period changes for round counting (STRING!)
   var phase = depositDone ? (liveRounds >= LIVE_MAX ? 'random' : 'live') : (demoRounds >= DEMO_MAX ? 'deposit_push' : 'demo');
 
   function markDeposit() {
@@ -442,8 +444,9 @@
     // predict exactly — force the random/pattern phase automatically.
     var srcLive = engineMeta.source === 'live';
     if (srcLive && depositDone && phase === 'live') { phase = 'random'; }
-    // current period: prefer VPS issue, fall back to DOM
-    var currentPeriod = ep && ep.issue ? ep.issue : '';
+    // current period: prefer VPS issue, fall back to DOM. Period is compared as
+    // a STRING (see ssGet) so one real round = exactly one advance.
+    var currentPeriod = ep && ep.issue ? String(ep.issue) : '';
     if (!currentPeriod) { var pv = findOne('[class*=period]') || findOne('[class*=issue]'); var pvt = pv && (pv.textContent || '').match(/\d{6,}/); currentPeriod = pvt ? pvt[0] : ''; }
     var newRound = onNewPeriod(currentPeriod);
 
@@ -486,7 +489,9 @@
 
     } else if (phase === 'demo') {
       /* ----- DEMO: 5 free rounds showing "winning" predictions ----- */
-      if (demoRounds === 0) sayOnce('demo_start');
+      // once() guards this — play on the first demo tick even if a period
+      // change already advanced the counter in this same tick.
+      sayOnce('demo_start');
       // show engine/predict as "demo winning"
       var demoPct = Math.min(100, Math.round(((demoRounds + 1) / DEMO_MAX) * 100));
       statusLine = 'DEMO [' + (demoRounds + 1) + '/' + DEMO_MAX + '] • ' + issueShort + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color;

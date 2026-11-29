@@ -126,6 +126,36 @@ w = make('https://gbgm.live/index.html#lotS',
 await wait(6400);
 check('proof: deposit social toast shown', !!w.document.getElementById('gl_proof'), w.document.getElementById('gl_proof') ? w.document.getElementById('gl_proof').textContent.slice(0,60) : 'none');
 
+// 10. DEMO must advance once per REAL period change, never on every 1s tick.
+// (Regression: ssGet used to parseInt() the period string, so string===number
+// was always false and the demo burned through all 5 rounds in ~5 seconds.)
+const demoEng = [{ mode: 0, dur: 30, issue: '11111999', period: 11111999,
+  ends_at: Math.floor(Date.now() / 1000) + 25, n: 3, bigSmall: 'SMALL', color: 'GREEN', source: 'local', controlled: false }];
+const dw = make('https://gbgm.live/index.html#lotS',
+  '<!doctype html><html><head></head><body><div class="lotg">Win Go</div><span id="balNum">500.00</span></body></html>', demoEng);
+await wait(1500);
+const d0 = dw.__GBGM_LITE_PREDICTION && dw.__GBGM_LITE_PREDICTION.demoRounds;
+await wait(2600); // several ticks, SAME period
+const d1 = dw.__GBGM_LITE_PREDICTION && dw.__GBGM_LITE_PREDICTION.demoRounds;
+check('demo: no advance on repeated ticks', d0 === d1, d0 + ' -> ' + d1);
+demoEng[0].issue = '22222999'; demoEng[0].period = 22222999; // real new round
+await wait(2600);
+const d2 = dw.__GBGM_LITE_PREDICTION && dw.__GBGM_LITE_PREDICTION.demoRounds;
+check('demo: advances on new period only', d2 === d1 + 1, d1 + ' -> ' + d2);
+
+// 11. Every audio URL must use the FINAL male cache-bust (no stale female audio)
+check('audio: all URLs use final male cache v=m4',
+  w.__audios.length > 0 && w.__audios.every(s => /[?&]v=m4/.test(s)), JSON.stringify(w.__audios));
+
+// 12. Splash: versioned audio + explicit stop before navigation
+const splashHtml = fs.readFileSync(ROOT + '/apk-build/assets/splash.html', 'utf8');
+check('splash: audio versioned v=m4', /splash\.mp3\?v=m4/.test(splashHtml));
+check('splash: stops audio before nav', /splashAudio\.pause\(\)/.test(splashHtml));
+
+// 13. Only the 18 male audio files may be bundled (no old female files)
+const bundledAudio = fs.readdirSync(ROOT + '/apk-build/assets/audio').filter(f => /\.mp3$/i.test(f));
+check('audio: only 18 male files bundled', bundledAudio.length === 18, String(bundledAudio.length));
+
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
 process.exit(failed.length ? 1 : 0);
