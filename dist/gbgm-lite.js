@@ -720,16 +720,14 @@
 
   function isWingoActive() {
     var h = hash(), p = path();
-    // NEVER on the account / home page (overlay must not open there)
-    var onAccount = /da-account/.test((document.body && document.body.className) || '') || p === '/home';
-    // explicit game request
-    if (/g=wingo/i.test(h)) return true;
-    // the ACTUAL Win Go game board must be present (not just a menu link)
-    var board = findOne('.lotg') || findOne('.og.lotg');
-    if (board) return true;
-    // lottery game view with a live period/countdown present
-    if (/#lotS|wingo/i.test(h) && !onAccount && (findOne('[class*=period]') || findOne('[class*=count]'))) return true;
-    return false;
+    var onAccount = p === '/home' || /da-account/.test((document.body && document.body.className) || '');
+    // Win Go game section — detected by hash or the live game board container.
+    var inGame = /g=wingo|wingo|#lotS|#lot\b|lottery/i.test(h) ||
+      !!(findOne('.lotg') || findOne('.og.lotg') || findOne('.lotg2') || findOne('[class*=wingo i]'));
+    if (!inGame) return false;
+    // home/account page must never show the overlay unless it carries a game hash
+    if (onAccount && !/g=wingo|wingo|#lotS|#lot\b|lottery/i.test(h)) return false;
+    return true;
   }
   /* ---------- boot ---------- */
   var wingoTimer = null, pollTimer = null;
