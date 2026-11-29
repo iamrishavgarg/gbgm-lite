@@ -186,27 +186,41 @@ if (fi) {
 check('popup: English copy', code.indexOf('Create an account with a fresh number') > -1);
 check('proof: English copy', code.indexOf('deposited ') > -1 && code.indexOf('and won ') > -1);
 
-// 16. v4.0 FINAL: real GBGM login/dashboard + live VPS HUD on the real board
+// 16. v5.0 FINAL: reference register/login/main flow kept; ONLY aviator -> VPS Wingo.
 const skyRoot = ROOT + '/tools/sky_gbgm/assets/sky';
 const skySplash = fs.readFileSync(skyRoot + '/splash.html', 'utf8');
 check('sky splash: silent startup', !/new Audio|\.mp3|Audio\(/.test(skySplash));
 check('sky splash: SplashBridge done', /SplashBridge\.done\(\)/.test(skySplash));
-check('sky splash: English GBGM brand', /<html lang="en">/.test(skySplash) && /GBGM/.test(skySplash));
+check('sky splash: English brand', /<html lang="en">/.test(skySplash) && /BALOCHI/.test(skySplash));
+
+const skyLogin = fs.readFileSync(skyRoot + '/login-register-path.html', 'utf8');
+check('sky login: reference register path restored', /onSkyRegister/.test(skyLogin) && /SkyBridge\.onRegister/.test(skyLogin) && /sky-register/.test(skyLogin));
+const skyMain = fs.readFileSync(skyRoot + '/main-path.html', 'utf8');
+check('sky main: reference demo/deposit path restored', /onSkyDemo/.test(skyMain) && /onSkyDeposit/.test(skyMain));
+check('sky main: English copy only', /DAILY 2 CONFIRMED SIGNALS/.test(skyMain) && !/[\u0600-\u06FF\u0900-\u097F]/.test(skyMain) && !/Pata hai|Deposit ke baad/i.test(skyMain));
+check('sky login: English copy only', !/[\u0600-\u06FF\u0900-\u097F]/.test(skyLogin) && !/PURANA|NA KAREIN|NAYA ACCOUNT BANAYEIN/i.test(skyLogin));
+check('sky blank overlay: removed from flow', !fs.existsSync(skyRoot + '/blank.html'));
+
 const skyAv = fs.readFileSync(skyRoot + '/aviator-path.html', 'utf8');
-check('sky overlay: VPS predict linked', /ctl\/predict/.test(skyAv));
-check('sky overlay: 4 Wingo modes', /30S/.test(skyAv) && /1M/.test(skyAv) && /3M/.test(skyAv) && /5M/.test(skyAv));
-check('sky overlay: transparent board HUD', /background:transparent/.test(skyAv) && /pointer-events:none/.test(skyAv));
+check('sky overlay: reference shell kept', /id="fab"/.test(skyAv) && /id="card"/.test(skyAv) && /onLockVoice/.test(skyAv));
+check('sky overlay: 4 Wingo modes', /WMODES=\['30S','1M','3M','5M'\]/.test(skyAv));
+check('sky overlay: VPS prediction parsed', /JSON\.parse\(raw\)/.test(skyAv) && /j\.list/.test(skyAv) && /bigSmall/.test(skyAv));
+check('sky overlay: ends_at seconds normalised to ms', /if\(ends>0&&ends<1e12\)ends\*=1000/.test(skyAv));
+check('sky overlay: selected mode drives signal', /const sel=_wingoList\[_wingoMode\]/.test(skyAv) && /return keep\|\|\(alive\(sel\)\?sel:null\)\|\|liveNext\(\)/.test(skyAv));
+check('sky overlay: BIG/SMALL + color shown', /r\.n\+' '\+r\.bs/.test(skyAv) && /r\.color/.test(skyAv));
+check('sky overlay: transparent touch-pass HUD', /background:transparent/.test(skyAv) && /pointer-events:none/.test(skyAv));
 check('sky overlay: native deposit/state bridge', /window\.Sky=/.test(skyAv) && /depositDone/.test(skyAv));
-check('sky overlay: finger drag + edge snap', /pointermove/.test(skyAv) && /innerWidth-IW-4/.test(skyAv));
-const skyEnd = skyAv.slice(skyAv.indexOf('function end()'), skyAv.indexOf('function end()') + 300);
-check('sky overlay: silent tap card', /card\(\);/.test(skyEnd) && !/voice\(/.test(skyEnd));
+check('sky overlay: finger drag + edge snap', /pointermove/.test(skyAv) && /innerWidth-FW-12/.test(skyAv));
+check('sky overlay: mode tap is silent', /_wingoMode=mode/.test(skyAv) && !/_wingoMode=mode[\s\S]{0,120}playVoice/.test(skyAv));
+check('sky overlay: English copy only', !/[\u0600-\u06FF\u0900-\u097F]/.test(skyAv) && !/GAAND|MAA CHUD|paisa|HAD SE ZYADA/i.test(skyAv));
+
 const skySmali = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8');
 check('sky native: GBGM WebView linked', /gbgm\.live/.test(skySmali) && !/92pak99/.test(skySmali));
 check('sky native: Wingo board routes to overlay', /const-string v6, "wingo"/.test(skySmali) && /const-string v6, "lots"/.test(skySmali));
-check('sky native: real GBGM login/dashboard URLs', /gbgm\.live\/#\/login/.test(skySmali) && /gbgm\.live\/#\//.test(skySmali));
-check('sky native: custom login/main overlay removed', (skySmali.match(/const-string p1, "blank\.html"/g) || []).length === 2 && !/const-string p1, "login-register-path\.html"/.test(skySmali) && !/const-string p1, "main-path\.html"/.test(skySmali));
-check('sky blank overlay: present', /background:transparent/.test(fs.readFileSync(skyRoot + '/blank.html', 'utf8')));
-check('sky native: v4.0 version', /versionName: 4\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')));
+check('sky native: VPS /ctl/predict authoritative', /ctl\/predict\?token=35265e00288b9721aaa57c3d668bd691/.test(skySmali) && !/api\/owner\/aviator\/next/.test(skySmali));
+check('sky native: register first, then dashboard', /gbgm\.live\/#\/register/.test(skySmali) && /gbgm\.live\/#\//.test(skySmali));
+check('sky native: reference overlays restored', /const-string p1, "login-register-path\.html"/.test(skySmali) && /const-string p1, "main-path\.html"/.test(skySmali) && !/blank\.html/.test(skySmali));
+check('sky native: v5.0 version', /versionName: 5\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')));
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
