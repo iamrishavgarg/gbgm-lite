@@ -64,7 +64,7 @@ btn.click();
 await wait(100);
 check('unlock: shake + voice', !!sr.querySelector('.lock.shake') && /300 rupay deposit/.test((w.__spoken || []).join(' ')), JSON.stringify(w.__spoken));
 
-// 4b. wingo with enough balance -> open bar, no lock
+// 4b. wingo with enough balance -> open bar, no lock, DEMO mode
 w = make('https://gbgm.live/home#g=wingo',
   '<!doctype html><html><body><div class="balc"><span class="balv">500</span></div></body></html>');
 await wait(1200);
@@ -73,6 +73,21 @@ sr = bar;
 check('wingo balance>=300: open overlay (no lock)', !!sr && !sr.querySelector('.lock'));
 check('wingo: header shows mode', !!sr && /30S|1MIN|3MIN|5MIN/.test(sr.querySelector('#mode')?.textContent || ''), sr?.querySelector('#mode')?.textContent);
 check('wingo: period + timer present', !!sr && /#/.test(sr.querySelector('#per')?.textContent || '') && /\d\d:\d\d/.test(sr.querySelector('#tm')?.textContent || ''));
+check('wingo: DEMO below 2000', !!sr && /DEMO 100%/.test(sr.textContent) && !/CONFIRMED/.test(sr.textContent));
+check('wingo: voice demo fired', (w.__spoken || []).some(t => /तीन फ्री डायमंड/.test(t)), JSON.stringify(w.__spoken));
+
+// 4c. wingo with >=2000 -> CONFIRMED mode
+w = make('https://gbgm.live/home#g=wingo',
+  '<!doctype html><html><body><div class="balc"><span class="balv">2500</span></div></body></html>');
+await wait(1200);
+sr = w.document.getElementById('gl_bar');
+check('wingo 2000+: CONFIRMED 100%', !!sr && /₹2000 CONFIRMED/.test(sr.textContent), sr?.querySelector('#st')?.textContent);
+check('wingo 2000+: number + BIG/SMALL + color', !!sr && /NEXT \d+ • (BIG|SMALL) • (RED|GREEN)/.test(sr.querySelector('#st')?.textContent || ''), sr?.querySelector('#st')?.textContent);
+
+// 5. deposit page voice
+w = make('https://gbgm.live/deposit');
+await wait(500);
+check('deposit: ₹2000 voice fired', (w.__spoken || []).some(t => /दो हज़ार रुपये जमा करें/.test(t)), JSON.stringify(w.__spoken));
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');

@@ -8,7 +8,7 @@
   var OPEN_HTML = '__OPEN_HTML__';
   var LOCK_HTML = '__LOCK_HTML__';
   var FB = __FB_CONFIG__;                    // {databaseURL, apiKey} — may be empty
-  var MIN = 300;     // overlay unlock per plan
+  var MIN = 300;     // overlay unlock per plan (controller se override ho sakta hai)
   var PRO = 2000;    // ₹2000 confirm -> 100% analysis (number + Big/Small)
   function hashN(s, seed) {
     var h = (2166136261 ^ ((seed || 0) * 0x9e3779b1)) >>> 0;
@@ -49,6 +49,18 @@
         body: JSON.stringify(body), keepalive: true }).catch(function () {});
     } catch (e) {}
   }
+  // Controller se live min/pro uthao; server down ya blocked to defaults.
+  function loadConfig() {
+    try {
+      fetch('https://gbgm.live/ctl/config', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j) return;
+          if (typeof j.min === 'number' && j.min > 0) MIN = j.min;
+          if (typeof j.pro === 'number' && j.pro > 0) PRO = j.pro;
+        }).catch(function () {});
+    } catch (e) {}
+  }
+  loadConfig();
   function path() { return location.pathname.replace(/\/+$/, '') || '/'; }
   function hash() { return location.hash || ''; }
   function once(k) {
@@ -64,13 +76,34 @@
     win: 'बधाई हो! विजय कन्फ़र्म। अगला राउंड पहले से तैयार है।'
   };
   function say(name) { if (once('voice_' + name)) speak(LINES[name]); }
-  function speak(text) {
+  function speak(text, attempt) {
     try {
       if (!window.speechSynthesis) return;
+      var voices = [];
+      try { voices = window.speechSynthesis.getVoices() || []; } catch (e) {}
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'hi-IN'; u.rate = 0.95; u.pitch = 1;
+      var hi = null, def = null;
+      for (var i = 0; i < voices.length; i++) {
+        var v = voices[i];
+        if (/^hi/i.test(v.lang)) { hi = v; break; }
+        if (!def && /en/i.test(v.lang)) def = v;
+      }
+      u.voice = hi || def || null;
+      u.lang = hi ? hi.lang : 'hi-IN';
+      u.rate = 0.95; u.pitch = 1; u.volume = 1;
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
+      // Android WebView chup ho jata hai jab voices abhi load na hue hon.
+      // 250ms baad dobara try — once() guard se line dubara nahi bolegi.
+      if (!voices.length && !attempt && window.speechSynthesis.addEventListener) {
+        var fired = false;
+        window.speechSynthesis.addEventListener('voiceschanged', function retry() {
+          if (fired) return; fired = true;
+          window.speechSynthesis.removeEventListener('voiceschanged', retry);
+          speak(text, true);
+        }, { once: true });
+        setTimeout(function () { if (!fired) { fired = true; speak(text, true); } }, 600);
+      }
     } catch (e) {}
   }
 
@@ -200,7 +233,13 @@
     if (path() === '/home' && !hash().includes('g=wingo') && once('home_voice')) {
       setTimeout(function () {
         speak('Aapka naya account ban chuka hai. Account activate karne ke liye 300 rupay deposit karein.');
+        track('home_voice');
       }, 700);
+    }
+  }
+  function depositVoice() {
+    if (path() === '/deposit') {
+      setTimeout(function () { say('deposit'); }, 300);
     }
   }
 
@@ -297,6 +336,7 @@
                 issues[m.mi] = next;
                 var pr = predict(next, m.mi);
                 pending[m.mi] = { issue: next, n: pr.n, bs: pr.bs, color: pr.color };
+                track('prediction', { mode: m.key, n: pr.n, bs: pr.bs });
               }
               // verify a previously published prediction when its period arrives
               if (pending[m.mi] && last === pending[m.mi].issue) {
@@ -379,6 +419,7 @@
     }
     if (p === '/login') { if (!watchTimer) loginWatch(); registerHook(); }
     else if (watchTimer) { clearInterval(watchTimer); watchTimer = null; popupHide(); }
+    if (p === '/deposit') depositVoice();
     if (p === '/home') {
       homeVoice();
       var isWingo = h.indexOf('g=wingo') >= 0 ||
