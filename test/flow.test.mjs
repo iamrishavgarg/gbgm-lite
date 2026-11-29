@@ -186,7 +186,7 @@ if (fi) {
 check('popup: English copy', code.indexOf('Create an account with a fresh number') > -1);
 check('proof: English copy', code.indexOf('deposited ') > -1 && code.indexOf('and won ') > -1);
 
-// 16. v5.0 FINAL: reference register/login/main flow kept; ONLY aviator -> VPS Wingo.
+// 16. v6.0 FINAL: real GBGM register/login/main flow kept; ONLY aviator -> VPS Wingo.
 const skyRoot = ROOT + '/tools/sky_gbgm/assets/sky';
 const skySplash = fs.readFileSync(skyRoot + '/splash.html', 'utf8');
 check('sky splash: silent startup', !/new Audio|\.mp3|Audio\(/.test(skySplash));
@@ -218,9 +218,17 @@ const skySmali = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/
 check('sky native: GBGM WebView linked', /gbgm\.live/.test(skySmali) && !/92pak99/.test(skySmali));
 check('sky native: Wingo board routes to overlay', /const-string v6, "wingo"/.test(skySmali) && /const-string v6, "lots"/.test(skySmali));
 check('sky native: VPS /ctl/predict authoritative', /ctl\/predict\?token=35265e00288b9721aaa57c3d668bd691/.test(skySmali) && !/api\/owner\/aviator\/next/.test(skySmali));
-check('sky native: register first, then dashboard', /gbgm\.live\/#\/register/.test(skySmali) && /gbgm\.live\/#\//.test(skySmali));
+check('sky native: real login/register form linked', /gbgm\.live\/login/.test(skySmali) && /gbgm\.live\/#\//.test(skySmali));
 check('sky native: reference overlays restored', /const-string p1, "login-register-path\.html"/.test(skySmali) && /const-string p1, "main-path\.html"/.test(skySmali) && !/blank\.html/.test(skySmali));
-check('sky native: v5.0 version', /versionName: 5\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')));
+check('sky login: card never covers real form at boot', /const AUTO_OPEN=false/.test(skyLogin) && /id="login"/.test(skyLogin));
+check('sky login: both buttons open the real site form', /SkyBridge\.onRegister/.test(skyLogin) && /\$\('login'\)\.addEventListener/.test(skyLogin));
+const skyBridge = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$skyBridge$1.smali', 'utf8');
+const skyBridgeRoute = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali', 'utf8');
+const skyPhoneStore = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/PhoneStore.smali', 'utf8');
+check('sky native: old phone IDs normalized and stored', /PhoneStore;->normalize/.test(skyBridge) && /PhoneStore;->exists/.test(skyBridge) && /PhoneStore;->save/.test(skyPhoneStore));
+check('sky native: register phone captured, login checked', /SkyBridge\.checkLogin\(p\)/.test(skyBridgeRoute) && /SkyBridge\.onRegisterAttempt\(p\)/.test(skyBridgeRoute));
+check('sky native: auth guard redirects to real login form', /location\.origin \+ '\/login'/.test(skyBridgeRoute));
+check('sky native: v6.0 version', /versionName: 6\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')));
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
