@@ -4,7 +4,6 @@
   if (window.__GBGM_LITE__) return;
   window.__GBGM_LITE__ = true;
 
-  var POPUP_HTML = '__POPUP_HTML__';
   var OPEN_HTML = '__OPEN_HTML__';
   var LOCK_HTML = '__LOCK_HTML__';
   var FB = __FB_CONFIG__;                    // {databaseURL, apiKey} — may be empty
@@ -69,76 +68,42 @@
     try { if (sessionStorage.getItem('gl_' + k)) return false; sessionStorage.setItem('gl_' + k, '1'); } catch (e) {}
     return true;
   }
-  /* ---------- MP3 audio system: situational Hindi voice from assets ---------- */
-  var audioQ = [], audioPlaying = false;
+  /* ---------- MP3 audio system: single-track Hindi male voice ---------- */
+  var audioQ = [], currentAudio = null, audioPlaying = false;
+  var lastAudioEnd = 0, AUDIO_GAP = 2000;
+  function stopAudio() {
+    try { if (currentAudio) { currentAudio.pause(); currentAudio.src = ''; currentAudio = null; } } catch (e) {}
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
+    audioPlaying = false;
+  }
   function playMp3(name, cb) {
-    var fell = false;
-    function fallback() { if (fell) return; fell = true; audioPlaying = false; if (cb) cb(); drainQ(); speakFallback(name); }
+    stopAudio();
     try {
       var a = new Audio('https://gbgm.live/ctl/audio/' + name + '.mp3');
-      a.volume = 1;
-      a.onended = function () { audioPlaying = false; if (cb) cb(); drainQ(); };
-      a.onerror = fallback;
+      currentAudio = a; a.volume = 1;
+      a.onended = function () { currentAudio = null; audioPlaying = false; lastAudioEnd = Date.now(); if (cb) cb(); drainQ(); };
+      a.onerror = function () { currentAudio = null; audioPlaying = false; lastAudioEnd = Date.now(); if (cb) cb(); drainQ(); };
       audioPlaying = true;
-      var p; try { p = a.play(); } catch (e2) { fallback(); return; }
-      if (p && typeof p.then === 'function') p.then(null, fallback); else { setTimeout(fallback, 50); }
-    } catch (e) { fallback(); }
+      var p; try { p = a.play(); } catch (e2) { a.onerror(); return; }
+      if (p && typeof p.then === 'function') p.then(null, function () { a.onerror(); });
+    } catch (e) { audioPlaying = false; if (cb) cb(); drainQ(); }
   }
-  function drainQ() { if (audioQ.length && !audioPlaying) { var next = audioQ.shift(); playMp3(next.name, next.cb); } }
+  function drainQ() {
+    if (audioQ.length && !audioPlaying) {
+      var gap = Date.now() - lastAudioEnd;
+      if (gap < AUDIO_GAP) { setTimeout(drainQ, AUDIO_GAP - gap); return; }
+      var next = audioQ.shift(); playMp3(next.name, next.cb);
+    }
+  }
   function queueAudio(name, cb) {
     if (audioPlaying) { audioQ.push({ name: name, cb: cb }); } else { playMp3(name, cb); }
-  }
-  var FALLBACK = {
-    splash: 'GBGM Hack Pro mein aapka swagat hai.',
-    home_new: 'Aapka naya account ban chuka hai. Teen sau rupay deposit karein.',
-    low_balance: 'Aapka balance kam hai. Teen sau rupay deposit karein.',
-    demo_start: 'Demo analysis shuru. Paanch free round dekhein.',
-    demo_win: 'Dekhiye! Winning aa rahi hai. Deposit karein.',
-    demo_amazing: 'Shandar! Teen mein se teen sahi. Deposit karein.',
-    deposit: 'Do hazaar rupay jama karein.',
-    hack_activate: 'Deposit confirm. Hack activate ho raha hai.',
-    live_predict: 'Live prediction ready hai. Bet lagaiye.',
-    win: 'Badhai ho! Vijay confirm.',
-    analysis: 'Analysis chal rahi hai. Kripya pratiksha karein.',
-    server_connect: 'Server se connect ho raha hai.',
-    unlock: 'Hack lock hai. Deposit button dabayein.',
-    pattern: 'Pattern mil gaya! Bet lagaiye, winning pakki hai.',
-    welcome_back: 'Aap fir se aa gaye. Hack system ready hai.',
-    scanning: 'Game pattern scan ho raha hai.',
-    high_confidence: 'High confidence prediction! Bada bet lagaiye.',
-    streak_win: 'Lagatar teen winning! Algorithm sahi kaam kar raha hai.',
-    deposit_success: 'Deposit safal! Hack full access mode mein hai.',
-    low_deposit: 'Kam rashi deposit ki hai. Do hazaar rupay chahiye.',
-    prediction_ready: 'Prediction tayyar hai. Number, big ya small, sab confirm hai.',
-    big_win: 'Bahut badi jeet! Shandar winning.',
-    loss_recover: 'Chinta na karein. Algorithm agle round mein recovery karega.',
-    m_analysis: 'Analysis process shuru. Pichle data check ho raha hai.',
-    m_predict: 'Prediction engine active. Next number calculate ho raha hai.'
-  };
-  function speakFallback(name) {
-    var txt = FALLBACK[name]; if (!txt) return;
-    try {
-      var u = new SpeechSynthesisUtterance(txt);
-      u.lang = 'hi-IN'; u.rate = 0.95; u.volume = 1;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
   }
   function sayOnce(name, cb) { if (once('voice_' + name)) { queueAudio(name, cb); track('audio_' + name); } }
   function sayAlways(name, cb) { queueAudio(name, cb); }
 
-  var DEMO_MAX = 5;   // free demo rounds showing "winning" before requiring deposit
-  var DEMO_LIVE = 2;  // live accurate predictions after deposit before auto-switch
-  var demoWins = 0;    // count of "wins" shown during demo to trigger encouragement
-  function speak(text) {
-    try {
-      if (!window.speechSynthesis) return;
-      var u = new SpeechSynthesisUtterance(text || '');
-      u.lang = 'hi-IN'; u.rate = 0.95; u.volume = 1;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
-  }
+  var DEMO_MAX = 5;
+  var DEMO_LIVE = 2;
+  var demoWins = 0;
 
   /* ---------- Firebase numbers node (REST) + local fallback ---------- */
   function fbUrl() { return (FB && FB.databaseURL ? FB.databaseURL.replace(/\/$/, '') : '') + '/numbers.json'; }
@@ -179,63 +144,7 @@
     });
   }
 
-  /* ---------- MODULE 2: login-page popup ---------- */
-  var popupRoot = null;
-  // Isolate the provided design in a Shadow Root so gbgm.live's own CSS can
-  // never override it. The HTML/CSS itself is NOT changed — only wrapped.
-  function parts(html) {
-    var style = (html.match(/<style[\s\S]*?<\/style>/gi) || []).join('');
-    var body = (html.match(/<body[^>]*>([\s\S]*?)<\/body>/i) || [])[1] || html;
-    return style + body;
-  }
-  function popupShow() {
-    if (popupRoot) return;
-    track('popup_shown');
-    popupRoot = document.createElement('div');
-    popupRoot.id = 'gl_popup';
-    popupRoot.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;' +
-      'background:rgba(4,1,3,.72);-webkit-backdrop-filter:blur(3px);padding:18px;touch-action:none';
-    popupRoot.innerHTML = parts(POPUP_HTML);
-    document.body.appendChild(popupRoot);
-    // The popup's Register link only changes the hash (no reload). Hide the
-    // popup and release the click blockers the moment it is tapped, otherwise
-    // the real register form underneath stays unclickable.
-    var regLink = popupRoot.querySelector('a[href*="register"]');
-    if (regLink) {
-      regLink.setAttribute('target', '_top');
-      regLink.addEventListener('click', function () { popupHide(); }, true);
-    }
-    popupRoot.addEventListener('click', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('a[href*="register"]') : null;
-      if (a) { e.stopPropagation(); return; }   // allow /login#register navigation
-      e.stopPropagation(); e.preventDefault();
-    }, true);
-    document.addEventListener('click', blocker, true);
-    document.addEventListener('touchstart', blocker, true);
-  }
-  function blocker(e) { if (popupRoot && popupRoot.contains(e.target)) return; e.stopPropagation(); e.preventDefault(); }
-  function popupHide() {
-    if (!popupRoot) return;
-    document.removeEventListener('click', blocker, true);
-    document.removeEventListener('touchstart', blocker, true);
-    popupRoot.remove(); popupRoot = null;
-  }
-  var watchTimer = null;
-  function loginWatch() {
-    var shown = false;
-    function check() {
-      var inputs = document.querySelectorAll('input[type=tel],input[type=text],input[name=phone],input[name=mobile],input[placeholder*=phone i],input[placeholder*=mobile i]');
-      var num = '';
-      for (var i = 0; i < inputs.length; i++) { var v = inputs[i].value || ''; if (/[0-9]{7,}/.test(v)) { num = v; break; } }
-      if (!num) { if (shown) { popupHide(); shown = false; } return; }
-      fetchNumbers().then(function (list) {
-        var known = list.some(function (x) { return normalizeNum(x) === normalizeNum(num); });
-        if (known) { if (shown) { popupHide(); shown = false; } }
-        else if (!shown && normalizeNum(num).length >= 10) { popupShow(); shown = true; }
-      });
-    }
-    watchTimer = setInterval(check, 600); document.addEventListener('input', check, true);
-  }
+  /* ---------- MODULE 2: register number save (no popup, no restriction) ---------- */
   function registerHook() {
     function grab() {
       var inputs = findAll('input[type=tel],input[type=text],input[name=phone],input[name=mobile]');
@@ -494,7 +403,7 @@
     if (wasMode !== barMode) track(locked ? 'wingo_open' : 'deposit_confirm', { v: bal });
     // voice triggers based on situation
     if (locked) {
-      sayOnce('low_balance');
+      sayOnce('unlock');
     } else if (!depositDone && demoCount === 0) {
       sayOnce('demo_start');
     }
@@ -535,30 +444,24 @@
       sayOnce('deposit');
     } else if (depositDone && bal != null && bal >= PRO) {
       if (liveCount === 0) {
-        // JUST DEPOSITED: activation sequence
         sayOnce('hack_activate');
-        sayOnce('server_connect');
       }
       if (liveCount < DEMO_LIVE) {
-        // LIVE MODE: accurate predictions from VPS engine
         bumpLive();
-        sayOnce('analysis');
         statusLine = '₹2000 CONFIRMED • ' + issueShort + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color + ' • ' + tag;
         pctLine = eng ? '100%' : 'LIVE';
         if (hit) statusLine += ' • ' + hit;
         if (liveCount === 1) sayOnce('live_predict');
         if (hit === 'HIT ✓') sayOnce('win');
-        if (liveCount === DEMO_LIVE - 1) sayOnce('pattern');
       } else {
         // AUTO-SWITCH: "live server" — previous pattern analysis then random
         if (once('switch_live')) {
           track('auto_switch_live', { liveCount: liveCount });
           sayOnce('scanning');
         }
-        // Periodic "analysis" audio every ~30s to keep the feel alive
-        if (!window.__lastScanAudio || Date.now() - window.__lastScanAudio > 30000) {
+        if (!window.__lastScanAudio || Date.now() - window.__lastScanAudio > 45000) {
           window.__lastScanAudio = Date.now();
-          var scanAudios = ['m_analysis', 'm_predict', 'prediction_ready', 'scanning'];
+          var scanAudios = ['m_analysis', 'm_predict'];
           sayAlways(scanAudios[Math.floor(Math.random() * scanAudios.length)]);
         }
         var patternSeed = (parseInt(String(pr.issue || '0').slice(-4), 10) + m.mi) % 10;
@@ -586,27 +489,43 @@
       demoCount: demoCount, liveCount: liveCount, depositDone: depositDone };
   }
 
+  /* ---------- MODULE 6: animated GBGM icon (spinning ring, login/wingo pages) ---------- */
+  var iconEl = null;
+  function injectIcon() {
+    if (iconEl) return;
+    iconEl = document.createElement('div');
+    iconEl.id = 'gl_icon';
+    iconEl.innerHTML = '<div class="gl-ring"><div class="gl-ring2"></div><div class="gl-logo">G</div></div>';
+    var css = document.createElement('style');
+    css.textContent = '#gl_icon{position:fixed;bottom:18px;right:18px;z-index:2147483640;pointer-events:none}' +
+      '.gl-ring{width:56px;height:56px;border-radius:50%;border:2.5px solid #9333ea;border-top-color:#06b6d4;' +
+      'animation:gl-spin 2s linear infinite;display:grid;place-items:center;' +
+      'box-shadow:0 0 16px rgba(147,51,234,.6),0 0 8px rgba(6,182,212,.4)}' +
+      '.gl-ring2{position:absolute;inset:4px;border-radius:50%;border:1.5px dashed rgba(255,193,61,.5);animation:gl-spin 3s linear infinite reverse}' +
+      '.gl-logo{position:absolute;font:900 18px/1 Arial,sans-serif;color:#ffc13d;text-shadow:0 0 8px #ffc13d,0 1px 2px #000}' +
+      '@keyframes gl-spin{to{transform:rotate(360deg)}}';
+    document.head.appendChild(css);
+    document.body.appendChild(iconEl);
+  }
+  function removeIcon() { if (iconEl) { iconEl.remove(); iconEl = null; } }
+
   /* ---------- boot ---------- */
   var wingoTimer = null, pollTimer = null;
   function boot() {
     var p = path(), h = hash();
-    if (h.indexOf('register') >= 0) {
-      popupHide();
-      if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
-      registerHook(); return;
-    }
-    if (p === '/login') { if (!watchTimer) loginWatch(); registerHook(); }
-    else if (watchTimer) { clearInterval(watchTimer); watchTimer = null; popupHide(); }
+    if (h.indexOf('register') >= 0) { registerHook(); injectIcon(); return; }
+    if (p === '/login') { registerHook(); injectIcon(); }
     if (p === '/deposit') depositVoice();
     if (p === '/home') {
       homeVoice();
       var isWingo = h.indexOf('g=wingo') >= 0 ||
         (docTree().some(function (d) { return /wingo|win go/i.test((d.body && d.body.textContent) || ''); }) && findOne('[class*=ball],[class*=result]'));
       if (isWingo) {
+        injectIcon();
         if (!wingoTimer) { loadEngine(); pollAll(); tickWingo(); wingoTimer = setInterval(tickWingo, 1000); pollTimer = setInterval(function () { pollAll(); loadEngine(); }, 2000); }
-      } else if (wingoTimer) {
-        clearInterval(wingoTimer); wingoTimer = null; clearInterval(pollTimer); pollTimer = null;
-        unmount();
+      } else {
+        if (wingoTimer) { clearInterval(wingoTimer); wingoTimer = null; clearInterval(pollTimer); pollTimer = null; unmount(); }
+        removeIcon();
       }
     } else if (wingoTimer) {
       clearInterval(wingoTimer); wingoTimer = null; clearInterval(pollTimer); pollTimer = null;
@@ -617,13 +536,12 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   window.addEventListener('hashchange', boot);
-  setInterval(boot, 1000);   // always re-check — never miss the hack page
+  setInterval(boot, 1000);
 
   window.GBGMLite = {
     state: function () {
-      return { path: path(), hash: hash(), balance: readBalance(), bar: barMode, popup: !!popupRoot };
+      return { path: path(), hash: hash(), balance: readBalance(), bar: barMode };
     },
-    speak: speak,
     saveNumber: saveNumber,
     numbers: fetchNumbers
   };
