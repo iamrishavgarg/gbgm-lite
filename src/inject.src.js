@@ -316,11 +316,15 @@
   function bindPanel(fr) {
     try {
       ovWin = fr.contentWindow;
-      ovWin.onDeposit = function () {
+      var depositHandler = function () {
         speak(VOICES.locked, VOICES.lockedRoman);
         track('unlock_click');
         setTimeout(function () { location.href = '/deposit'; }, 400);
       };
+      ovWin.onDeposit = depositHandler;
+      window.addEventListener('message', function (ev) {
+        if (ev.data && ev.data.type === 'deposit') depositHandler();
+      });
       ovReady = true;
     } catch (e) { ovReady = false; }
   }
@@ -436,33 +440,29 @@
     var d;
     try { d = ovWin.document; } catch (e) { return; }
     var m = MODES[mi];
-    // mode label
-    var modeEl = d.getElementById('mode');
-    if (modeEl) modeEl.textContent = m.label.replace('Wingo ', '').toUpperCase();
-    // countdown
+    // mode + countdown via overlay API
+    try { if (typeof ovWin.setWingoMode === 'function') ovWin.setWingoMode(m.key); } catch (e) {}
     var left = m.dur - (Math.floor(Date.now() / 1000) % m.dur);
-    if (typeof ovWin.setCountdown === 'function') ovWin.setCountdown(left);
+    try { if (typeof ovWin.setCountdown === 'function') ovWin.setCountdown(left); } catch (e) {}
     // period
     var per = findOne('[class*=period]') || findOne('[class*=issue]');
     var pv = per && (per.textContent || '').match(/\d{6,}/);
-    var perEl = d.getElementById('per');
-    if (perEl && pv) perEl.innerHTML = '<small>PERIOD</small><b>#' + pv[0] + '</b>';
-    // draw results through panel animation
+    try { var perEl = d.getElementById('per'); if (perEl && pv) perEl.innerHTML = '<small>PERIOD</small><b>#' + pv[0] + '</b>'; } catch (e) {}
+    // draw results via overlay animation
     var r = results(m);
     if (!r.length && store[m.mi] && store[m.mi].length) r = store[m.mi];
-    if (r.length && ovWin.runDraw) {
+    if (r.length) {
       var key = mi + '|' + (pv ? pv[0] : '') + '|' + r[0];
       if (key !== lastFedKey) {
         lastFedKey = key;
-        try { ovWin.runDraw({ size: r[0] >= 5 ? 'BIG' : 'SMALL', nums: [r[1] || r[0], r[0], r[2] || r[0]], period: pv ? '#' + pv[0] : '' }); } catch (e) {}
+        try { if (typeof ovWin.runDraw === 'function') ovWin.runDraw({ size: r[0] >= 5 ? 'BIG' : 'SMALL', nums: [r[1] || r[0], r[0], r[2] || r[0]], period: pv ? '#' + pv[0] : '' }); } catch (e) {}
       }
     }
+    // status + percent via overlay DOM
+    try { var stEl = d.getElementById('st'); if (stEl && window.__GBGM_LITE_STATUS) stEl.textContent = window.__GBGM_LITE_STATUS; } catch (e) {}
+    try { var pctEl = d.getElementById('pct'); if (pctEl && window.__GBGM_LITE_PCT) pctEl.textContent = window.__GBGM_LITE_PCT; } catch (e) {}
     // auto-resize iframe
-    var cap = d.getElementById('cap');
-    if (cap && ovFrame) {
-      var h = cap.offsetHeight + 16;
-      if (h > 40) { ovFrame.style.height = h + 'px'; setPush(h); }
-    }
+    try { var cap = d.getElementById('cap'); if (cap && ovFrame) { var h = cap.offsetHeight + 16; if (h > 40) { ovFrame.style.height = h + 'px'; setPush(h); } } } catch (e) {}
   }
   function tickWingo() {
     if (path() !== '/home' || hash().indexOf('g=wingo') < 0) {
@@ -528,6 +528,8 @@
     }
     setText('st', statusLine);
     setText('pct', pctLine);
+    window.__GBGM_LITE_STATUS = statusLine;
+    window.__GBGM_LITE_PCT = pctLine;
     window.__GBGM_LITE_PREDICTION = { mode: m.key, issue: pr.issue, n: pr.n, bigSmall: pr.bs, color: pr.color,
       hit: pr.hit, results: store, engine: eng, source: pr.source, controlled: pr.controlled, tag: tag,
       demoCount: demoCount, liveCount: liveCount, depositDone: depositDone };

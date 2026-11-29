@@ -38,7 +38,7 @@ check('login: popup for unknown number', documentExists(w));
 if (documentExists(w)) {
   const p = w.document.getElementById('gl_popup');
   const proot = p;
-  check('popup design preserved (ALERT + Register link)', /ALERT/.test(proot.innerHTML) && /\/login#register/.test(proot.innerHTML));
+  check('popup design preserved (GBGM + Register link)', /GBGM/.test(proot.innerHTML) && /\/login#register/.test(proot.innerHTML));
   const link = proot.querySelector('a[href*="register"]');
   link.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   await wait(150);
