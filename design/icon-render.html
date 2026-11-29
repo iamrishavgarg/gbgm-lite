@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:512px;height:512px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center}
+.icon{position:relative;width:512px;height:512px;border-radius:110px;overflow:hidden;
+  background:radial-gradient(circle at 50% 40%,#1a0a2e,#0a0014 60%,#000 100%)}
+
+/* Flames left */
+.flame-l{position:absolute;left:-20px;top:60px;width:180px;height:400px;
+  background:radial-gradient(ellipse at 30% 80%,#7c3aed88,#4c1d9544 40%,transparent 70%);
+  filter:blur(20px);animation:flicker 2s ease-in-out infinite alternate}
+/* Flames right */
+.flame-r{position:absolute;right:-20px;top:60px;width:180px;height:400px;
+  background:radial-gradient(ellipse at 70% 80%,#06b6d488,#0891b244 40%,transparent 70%);
+  filter:blur(20px);animation:flicker 2s ease-in-out infinite alternate-reverse}
+@keyframes flicker{0%{opacity:.7;transform:scaleY(1)}100%{opacity:1;transform:scaleY(1.08)}}
+
+/* Circular ring */
+.ring{position:absolute;left:50%;top:50%;width:420px;height:420px;margin:-210px 0 0 -210px;
+  border-radius:50%;border:8px solid transparent;
+  background:conic-gradient(from 180deg,#7c3aed,#06b6d4,#ec4899,#7c3aed) border-box;
+  -webkit-mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  animation:spin 6s linear infinite;filter:drop-shadow(0 0 12px #7c3aed88) drop-shadow(0 0 12px #06b6d488)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Inner glow ring */
+.ring2{position:absolute;left:50%;top:50%;width:400px;height:400px;margin:-200px 0 0 -200px;
+  border-radius:50%;box-shadow:inset 0 0 40px #7c3aed44,inset 0 0 80px #06b6d422,0 0 20px #0005}
+
+/* Shield / crosshair */
+.crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:100px;height:100px;opacity:.12}
+.crosshair::before,.crosshair::after{content:'';position:absolute;background:#fff}
+.crosshair::before{left:48px;top:0;width:4px;height:100px}
+.crosshair::after{left:0;top:48px;width:100px;height:4px}
+
+/* Target circle */
+.target{position:absolute;left:50%;top:50%;width:340px;height:340px;margin:-170px 0 0 -170px;
+  border-radius:50%;border:1px solid #ffffff15}
+
+/* Main text GBGM */
+.title{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);
+  font:900 110px/1 'Impact','Arial Black',sans-serif;letter-spacing:6px;
+  color:#fbbf24;text-shadow:0 0 30px #f59e0b88,0 0 60px #f59e0b44,0 4px 0 #92400e,0 6px 8px #0008;
+  -webkit-text-stroke:1px #fcd34d;
+  background:linear-gradient(180deg,#fef3c7 0%,#fbbf24 35%,#d97706 55%,#fbbf24 75%,#fef3c7 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 20px #f59e0b66)}
+
+/* HACK PRO subtitle */
+.sub{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);
+  font:900 42px/1 'Impact','Arial Black',sans-serif;letter-spacing:8px;
+  color:#ef4444;text-shadow:0 0 20px #ef444488,0 0 40px #ef444444,0 2px 0 #7f1d1d}
+
+/* WINGO label */
+.label{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);
+  font:700 22px/1 system-ui,sans-serif;letter-spacing:6px;
+  color:#22d3ee;text-shadow:0 0 10px #22d3ee88;opacity:.9}
+
+/* Lock icon */
+.lock{position:absolute;left:50%;top:76%;transform:translate(-50%,-50%);width:36px;height:28px;
+  border-radius:5px;background:linear-gradient(135deg,#fbbf24,#d97706);
+  box-shadow:0 2px 8px #0008,inset 0 1px #fef3c7}
+.lock::before{content:'';position:absolute;left:50%;top:-14px;transform:translateX(-50%);
+  width:20px;height:16px;border:4px solid #fbbf24;border-bottom:0;border-radius:10px 10px 0 0}
+.lock i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:6px;height:10px;background:#92400e;border-radius:2px}
+
+/* Sparkle particles */
+.spark{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;opacity:.6;
+  animation:twinkle 2s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:.8;transform:scale(1.2)}}
+.s1{left:80px;top:90px;animation-delay:0s}
+.s2{right:80px;top:100px;animation-delay:.4s}
+.s3{left:60px;bottom:120px;animation-delay:.8s}
+.s4{right:60px;bottom:130px;animation-delay:1.2s}
+.s5{left:120px;top:50px;animation-delay:.2s}
+.s6{right:120px;top:60px;animation-delay:.6s}
+.s7{left:50%;top:12%;animation-delay:1s}
+.s8{left:50%;bottom:10%;animation-delay:1.4s}
+.s9{left:30px;top:50%;animation-delay:.3s}
+.s10{right:30px;top:50%;animation-delay:.9s}
+
+/* Binary rain hint */
+.binary{position:absolute;left:50%;top:85%;transform:translateX(-50%);
+  font:600 10px/1 monospace;letter-spacing:3px;color:#22d3ee;opacity:.25}
+</style>
+</head>
+<body>
+<div class="icon">
+  <div class="flame-l"></div>
+  <div class="flame-r"></div>
+  <div class="ring"></div>
+  <div class="ring2"></div>
+  <div class="target"></div>
+  <div class="crosshair"></div>
+  <div class="label">⚡ WINGO ⚡</div>
+  <div class="title">GBGM</div>
+  <div class="sub">HACK PRO</div>
+  <div class="lock"><i></i></div>
+  <span class="spark s1"></span><span class="spark s2"></span>
+  <span class="spark s3"></span><span class="spark s4"></span>
+  <span class="spark s5"></span><span class="spark s6"></span>
+  <span class="spark s7"></span><span class="spark s8"></span>
+  <span class="spark s9"></span><span class="spark s10"></span>
+  <div class="binary">01001 10110 01101</div>
+</div>
+</body></html>

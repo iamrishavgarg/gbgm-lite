@@ -10,6 +10,63 @@
   var FB = { "databaseURL": "", "apiKey": "", "authDomain": "" };                    // {databaseURL, apiKey} — may be empty
   var MIN = 300;     // overlay unlock per plan (controller se override ho sakta hai)
   var PRO = 2000;    // ₹2000 confirm -> 100% analysis (number + Big/Small)
+
+  /* ---------- SPLASH SCREEN: hack-style loading animation ---------- */
+  function showSplash() {
+    if (sessionStorage.getItem('gl_splash')) return;
+    sessionStorage.setItem('gl_splash', '1');
+    var sp = document.createElement('div');
+    sp.id = 'gl_splash';
+    sp.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+      'background:radial-gradient(circle at 50% 40%,#1a0a2e,#0a0014 60%,#000);font-family:system-ui,sans-serif;overflow:hidden;transition:opacity .6s';
+    sp.innerHTML =
+      '<div style="position:absolute;inset:0;overflow:hidden;pointer-events:none">' +
+        '<div style="position:absolute;left:-20px;top:60px;width:40%;height:70%;background:radial-gradient(ellipse at 30% 80%,#7c3aed55,transparent 70%);filter:blur(30px);animation:spFlicker 2s infinite alternate"></div>' +
+        '<div style="position:absolute;right:-20px;top:60px;width:40%;height:70%;background:radial-gradient(ellipse at 70% 80%,#06b6d455,transparent 70%);filter:blur(30px);animation:spFlicker 2s infinite alternate-reverse"></div>' +
+      '</div>' +
+      '<style>@keyframes spFlicker{0%{opacity:.5}100%{opacity:.9}}@keyframes spPulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.05);opacity:1}}@keyframes spSpin{to{transform:rotate(360deg)}}@keyframes spType{from{width:0}to{width:100%}}@keyframes spBlink{0%,100%{opacity:1}50%{opacity:0}}</style>' +
+      '<div style="position:relative;width:120px;height:120px;margin-bottom:20px">' +
+        '<div style="position:absolute;inset:0;border-radius:50%;border:4px solid transparent;border-top-color:#7c3aed;border-right-color:#06b6d4;animation:spSpin 1.5s linear infinite"></div>' +
+        '<div style="position:absolute;inset:8px;border-radius:50%;border:3px solid transparent;border-bottom-color:#ec4899;border-left-color:#fbbf24;animation:spSpin 2s linear infinite reverse"></div>' +
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 28px Impact,sans-serif;color:#fbbf24;text-shadow:0 0 15px #f59e0b88;letter-spacing:2px">GBGM</div>' +
+      '</div>' +
+      '<div style="font:900 22px Impact,sans-serif;color:#fbbf24;text-shadow:0 0 20px #f59e0b66;letter-spacing:4px;margin-bottom:4px">HACK PRO</div>' +
+      '<div style="font:600 11px system-ui,sans-serif;color:#22d3ee;letter-spacing:3px;margin-bottom:24px;opacity:.8">⚡ WINGO PREDICTION ENGINE ⚡</div>' +
+      '<div id="gl_sp_log" style="width:70%;max-width:280px;font:600 11px monospace;color:#a78bfa;text-align:left;line-height:1.6"></div>' +
+      '<div style="width:60%;max-width:200px;height:3px;border-radius:2px;background:#1a0a2e;margin-top:16px;overflow:hidden">' +
+        '<div id="gl_sp_bar" style="width:0%;height:100%;background:linear-gradient(90deg,#7c3aed,#06b6d4);border-radius:2px;transition:width .3s"></div>' +
+      '</div>' +
+      '<div style="position:absolute;bottom:16px;font:500 9px monospace;color:#4c1d95;letter-spacing:2px">v1.2 • GBGM LOCAL ENGINE</div>';
+    document.body.appendChild(sp);
+    var log = sp.querySelector('#gl_sp_log');
+    var bar = sp.querySelector('#gl_sp_bar');
+    var lines = [
+      { t: 300,  txt: '> initializing hack module...', pct: 10 },
+      { t: 700,  txt: '> connecting to server...', pct: 25 },
+      { t: 1100, txt: '> loading prediction engine...', pct: 40 },
+      { t: 1500, txt: '> syncing wingo algorithm...', pct: 55 },
+      { t: 1900, txt: '> verifying credentials...', pct: 70 },
+      { t: 2200, txt: '> analyzing game patterns...', pct: 85 },
+      { t: 2600, txt: '> system ready ✓', pct: 100 }
+    ];
+    for (var i = 0; i < lines.length; i++) {
+      (function (ln) {
+        setTimeout(function () {
+          var d = document.createElement('div');
+          d.textContent = ln.txt;
+          d.style.cssText = 'overflow:hidden;white-space:nowrap;animation:spType .3s steps(30) both';
+          if (ln.pct === 100) d.style.color = '#22d3ee';
+          log.appendChild(d);
+          if (log.children.length > 5) log.removeChild(log.firstChild);
+          bar.style.width = ln.pct + '%';
+        }, ln.t);
+      })(lines[i]);
+    }
+    setTimeout(function () {
+      sp.style.opacity = '0';
+      setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 600);
+    }, 3200);
+  }
   function hashN(s, seed) {
     var h = (2166136261 ^ ((seed || 0) * 0x9e3779b1)) >>> 0;
     s = String(s);
@@ -536,6 +593,7 @@
   }
 
   /* ---------- boot ---------- */
+  showSplash();
   var wingoTimer = null, pollTimer = null;
   function boot() {
     var p = path(), h = hash();
