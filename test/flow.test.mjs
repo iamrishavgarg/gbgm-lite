@@ -205,7 +205,7 @@ const skyRoot = ROOT + '/tools/sky_gbgm/assets/sky';
 const skySplash = fs.readFileSync(skyRoot + '/splash.html', 'utf8');
 check('sky splash: silent startup', !/new Audio|\.mp3|Audio\(/.test(skySplash));
 check('sky splash: SplashBridge done', /SplashBridge\.done\(\)/.test(skySplash));
-check('sky splash: English brand', /<html lang="en">/.test(skySplash) && /BALOCHI/.test(skySplash));
+check('sky splash: English brand', /<html lang="en">/.test(skySplash) && /WINGO/.test(skySplash) && !/BALOCHI/.test(skySplash));
 
 const skyTransparent = fs.readFileSync(skyRoot + '/transparent-path.html', 'utf8');
 check('sky real login: transparent touch-pass overlay', /background:transparent/.test(skyTransparent) && /OverlayHit\.rects\('\[\]'\)/.test(skyTransparent));
@@ -255,7 +255,8 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.0 version', /versionCode: 23/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="23"/.test(skyManifest) && /android:versionName="8\.0"/.test(skyManifest));
+check('sky native: v8.1 version', /versionCode: 24/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8\.1/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="24"/.test(skyManifest) && /android:versionName="8\.1"/.test(skyManifest));
+check('sky overlay: pure wingo, no aviator plane', /return; \/\/ Wingo build: no aviator plane/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/assets/sky/aviator-path.html','utf8')) && !/BALOCHI/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/assets/sky/aviator-path.html','utf8')) && /coinClass/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/assets/sky/aviator-path.html','utf8')));
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
