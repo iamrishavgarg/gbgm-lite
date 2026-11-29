@@ -15,7 +15,8 @@ from urllib.parse import urlparse, parse_qs
 DB = '/opt/gbgm-ctl/events.db'
 TOKEN_FILE = '/opt/gbgm-ctl/token.txt'
 EVENTS = {'app_open', 'popup_shown', 'register_saved', 'home_voice',
-          'wingo_open', 'unlock_click', 'prediction', 'deposit_confirm'}
+          'wingo_open', 'unlock_click', 'prediction', 'deposit_confirm',
+          'login_checked'}
 LOT_MODES = [30, 60, 180, 300]   # wingo 30s / 1min / 3min / 5min
 LOT_NUMBERS = {'B': [5, 6, 7, 8, 9], 'S': [0, 1, 2, 3, 4],
                'G': [1, 3, 7, 9], 'R': [2, 4, 6, 8], 'V': [0, 5]}
@@ -92,11 +93,25 @@ def read_token():
     return open(TOKEN_FILE).read().strip()
 
 
+def norm_phone(v):
+    """+91XXXXXXXXXX / 10-digit / 12-digit -> last 10 Indian digits."""
+    d = ''.join(ch for ch in str(v or '') if ch.isdigit())
+    if len(d) == 12 and d.startswith('91'):
+        d = d[2:]
+    elif len(d) > 10 and d.startswith('0'):
+        d = d[-10:]
+    return d if len(d) == 10 else ''
+
+
 def init():
     c = sqlite3.connect(DB)
     c.execute('''CREATE TABLE IF NOT EXISTS events (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ts TEXT NOT NULL, ev TEXT NOT NULL, sid TEXT, meta TEXT)''')
+    c.execute('''CREATE TABLE IF NOT EXISTS app_users (
+        phone TEXT PRIMARY KEY,
+        created_ts TEXT NOT NULL,
+        meta TEXT)''')
     c.execute('CREATE INDEX IF NOT EXISTS idx_ev ON events(ev)')
     c.execute('CREATE INDEX IF NOT EXISTS idx_ts ON events(ts)')
     c.execute('CREATE INDEX IF NOT EXISTS idx_sid ON events(sid)')
@@ -225,13 +240,42 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urlparse(self.path).path
-        if p not in ('/track', '/ctl/track'):
-            return self.send(404, {'error': 'not found'})
         try:
             n = int(self.headers.get('Content-Length', '0'))
             data = json.loads(self.rfile.read(n).decode() or '{}')
         except Exception:
             return self.send(400, {'error': 'bad json'})
+
+        # Isolated in-app registration/login — never touches the game database.
+        if p in ('/register', '/ctl/register', '/login', '/ctl/login'):
+            if self.token() != TOKEN:
+                return self.send(401, {'error': 'unauthorized'})
+            phone = norm_phone(data.get('phone'))
+            if not phone:
+                return self.send(400, {'ok': False, 'reason': 'invalid phone'})
+            c = sqlite3.connect(DB)
+            if '/register' in p:
+                c.execute('INSERT OR IGNORE INTO app_users(phone,created_ts,meta) VALUES(?,?,?)',
+                          (phone, datetime.now(timezone.utc).isoformat(),
+                           json.dumps({'source': data.get('source', 'apk')})[:200]))
+                exists = True
+                ev = 'register_saved'
+            else:
+                exists = c.execute('SELECT 1 FROM app_users WHERE phone=?', (phone,)).fetchone() is not None
+                ev = 'login_checked'
+            c.commit()
+            c.close()
+            sid = hashlib.sha256(str(data.get('sid', '') or '').encode()).hexdigest()[:16]
+            c = sqlite3.connect(DB)
+            c.execute('INSERT INTO events(ts,ev,sid,meta) VALUES(?,?,?,?)',
+                      (datetime.now(timezone.utc).isoformat(), ev, sid,
+                       json.dumps({'phone': phone, 'ok': exists})[:200]))
+            c.commit()
+            c.close()
+            return self.send(200, {'ok': exists, 'phone': phone})
+
+        if p not in ('/track', '/ctl/track'):
+            return self.send(404, {'error': 'not found'})
         ev = str(data.get('ev', ''))[:40]
         if ev not in EVENTS:
             return self.send(200, {'ok': False, 'reason': 'unknown event'})

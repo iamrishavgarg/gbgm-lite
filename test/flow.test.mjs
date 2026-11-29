@@ -14,6 +14,7 @@ function make(url, html, engineList) {
   w.speechSynthesis = { cancel() {}, speak() {} };
   w.SpeechSynthesisUtterance = function (t) { this.text = t; };
   w.__audios = [];
+  w.__calls = [];
   w.Audio = function (initSrc) {
     let _src = initSrc || '';
     const listeners = {};
@@ -32,8 +33,12 @@ function make(url, html, engineList) {
     return a;
   };
   const SRV = Math.floor(Date.now() / 1000);
-  w.fetch = (u) => {
+  w.fetch = (u, opts) => {
     const us = String(u);
+    w.__calls.push({ url: us, method: (opts && opts.method) || 'GET', body: opts && opts.body });
+    if (us.indexOf('/ctl/register') >= 0 || us.indexOf('/ctl/login') >= 0) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, phone: '919876543210' }) });
+    }
     if (us.indexOf('/ctl/predict') >= 0 && engineList) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, engine: 'gbgm-local-v1', source: 'local', server_now: SRV, list: engineList, seed_hash: 'testseed' }) });
     }
@@ -56,6 +61,14 @@ w.document.getElementById('gl_hack').dispatchEvent(new w.MouseEvent('click', { b
 await wait(100);
 check('login: tap logo opens popup', !!w.document.getElementById('gl_pop'));
 
+// Login form submit must never be intercepted — real GBGM handles the session.
+const lw = make('https://gbgm.live/login', '<!doctype html><html><head></head><body><form id="login"><input type="tel" value="9876543210"></form></body></html>');
+await wait(100);
+lw.document.getElementById('login').dispatchEvent(new lw.Event('submit', { bubbles: true, cancelable: true }));
+await wait(300);
+check('login: form is never blocked by app', !lw.document.getElementById('gl_pop'));
+check('login: number checked on controller', lw.__calls.some(c => /\/ctl\/login/.test(c.url) && /919876543210/.test(String(c.body || ''))), JSON.stringify(lw.__calls.filter(c => /\/ctl\/login/.test(c.url))));
+
 // 2. register via "Create account" button (real site: tab switch, no hash) -> saves +91
 w = make('https://gbgm.live/login', '<!doctype html><html><head></head><body><input type="tel"><button class="go">Create account</button></body></html>');
 await wait(100);
@@ -64,6 +77,7 @@ w.document.querySelector('button.go').dispatchEvent(new w.MouseEvent('click', { 
 await wait(400);
 const nums = JSON.parse(w.localStorage.getItem('gl_numbers') || '[]');
 check('register: number saved +91 India', nums.some(n => n === '+919876543210'), JSON.stringify(nums));
+check('register: number sent to controller', w.__calls.some(c => /\/ctl\/register/.test(c.url) && /919876543210/.test(String(c.body || ''))), JSON.stringify(w.__calls.filter(c => /\/ctl\//.test(c.url))));
 
 // 3. home: balance read from real selector #balNum
 w = make('https://gbgm.live/home', '<!doctype html><html><head></head><body class="da-account"><div class="pbal"><div class="amt num"><small>Rs</small><span id="balNum">0<span class="da-dec">.00</span></span></div></div></body></html>');
@@ -194,7 +208,9 @@ check('sky splash: SplashBridge done', /SplashBridge\.done\(\)/.test(skySplash))
 check('sky splash: English brand', /<html lang="en">/.test(skySplash) && /BALOCHI/.test(skySplash));
 
 const skyLogin = fs.readFileSync(skyRoot + '/login-register-path.html', 'utf8');
-check('sky login: reference register path restored', /onSkyRegister/.test(skyLogin) && /SkyBridge\.onRegister/.test(skyLogin) && /sky-register/.test(skyLogin));
+check('sky login: in-app server-linked form', /var CTL='https:\/\/gbgm\.live\/ctl'/.test(skyLogin) && /fetch\(CTL\+'\/\'\+kind/.test(skyLogin) && /35265e00288b9721aaa57c3d668bd691/.test(skyLogin));
+check('sky login: touch-pass inputs registered', /OverlayHit\.rects\(JSON\.stringify\(arr\)\)/.test(skyLogin) && /getBoundingClientRect\(\)/.test(skyLogin));
+check('sky login: register/login call real game auth', /onRegisterAttempt\(num\)/.test(skyLogin) && /appAuth\(authPayload\(kind,num\)\)/.test(skyLogin) && /mode:kind,phone:num,password/.test(skyLogin));
 const skyMain = fs.readFileSync(skyRoot + '/main-path.html', 'utf8');
 check('sky main: reference demo/deposit path restored', /onSkyDemo/.test(skyMain) && /onSkyDeposit/.test(skyMain));
 check('sky main: English copy only', /DAILY 2 CONFIRMED SIGNALS/.test(skyMain) && !/[\u0600-\u06FF\u0900-\u097F]/.test(skyMain) && !/Pata hai|Deposit ke baad/i.test(skyMain));
@@ -218,17 +234,23 @@ const skySmali = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/
 check('sky native: GBGM WebView linked', /gbgm\.live/.test(skySmali) && !/92pak99/.test(skySmali));
 check('sky native: Wingo board routes to overlay', /const-string v6, "wingo"/.test(skySmali) && /const-string v6, "lots"/.test(skySmali));
 check('sky native: VPS /ctl/predict authoritative', /ctl\/predict\?token=35265e00288b9721aaa57c3d668bd691/.test(skySmali) && !/api\/owner\/aviator\/next/.test(skySmali));
+check('sky native: VPS fetch uses browser user agent', /const-string v2, \"User-Agent\"/.test(skySmali) && /Mozilla\/5\.0 \(Linux; Android 13/.test(skySmali));
+check('sky native: owner push waits for overlay Sky object', /if\(window\.Sky\)Sky\.setOwnerData\(/.test(skySmali));
+check('sky native: VPS controller payload accepted', /:cond_legacy/.test(skySmali) && /const-string v3, \"list\"/.test(skySmali) && /Lorg\/json\/JSONObject;->has\(Ljava\/lang\/String;\)Z/.test(skySmali) && !/skyOwner/.test(skySmali));
 check('sky native: real login/register form linked', /gbgm\.live\/login/.test(skySmali) && /gbgm\.live\/#\//.test(skySmali));
 check('sky native: reference overlays restored', /const-string p1, "login-register-path\.html"/.test(skySmali) && /const-string p1, "main-path\.html"/.test(skySmali) && !/blank\.html/.test(skySmali));
-check('sky login: card never covers real form at boot', /const AUTO_OPEN=false/.test(skyLogin) && /id="login"/.test(skyLogin));
-check('sky login: both buttons open the real site form', /SkyBridge\.onRegister/.test(skyLogin) && /\$\('login'\)\.addEventListener/.test(skyLogin));
+check('sky login: no startup audio', !/new Audio|\.mp3|playVoice/.test(skyLogin));
+check('sky login: real auth opens game', /appAuth\(authPayload/.test(skyLogin) && /ACCOUNT CREATED - OPENING GAME/.test(skyLogin));
 const skyBridge = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$skyBridge$1.smali', 'utf8');
 const skyBridgeRoute = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali', 'utf8');
+check('sky native: real game auth bridge', /appAuth\(Ljava\/lang\/String;\)V/.test(skyBridge) && /api\/index\.php\?r=auth\//.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$skyBridge$1$appAuth$1.smali', 'utf8')));
 const skyPhoneStore = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/PhoneStore.smali', 'utf8');
 check('sky native: old phone IDs normalized and stored', /PhoneStore;->normalize/.test(skyBridge) && /PhoneStore;->exists/.test(skyBridge) && /PhoneStore;->save/.test(skyPhoneStore));
 check('sky native: register phone captured, login checked', /SkyBridge\.checkLogin\(p\)/.test(skyBridgeRoute) && /SkyBridge\.onRegisterAttempt\(p\)/.test(skyBridgeRoute));
 check('sky native: auth guard redirects to real login form', /location\.origin \+ '\/login'/.test(skyBridgeRoute));
-check('sky native: v6.0 version', /versionName: 6\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')));
+check('sky native: app session bypasses auth guard', /__skyAppSession=true/.test(skySmali) && /__skyAppSession===true/.test(skyBridgeRoute));
+check('sky native: login callback allows app session', /access\$allowLogin/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$skyBridge$1$checkLogin$1$1.smali', 'utf8')));
+check('sky native: v7.0 version', /versionCode: 22/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 7\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')));
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
