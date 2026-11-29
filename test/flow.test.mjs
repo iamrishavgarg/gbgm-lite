@@ -14,10 +14,21 @@ function make(url, html, engineList) {
   w.speechSynthesis = { cancel() {}, speak() {} };
   w.SpeechSynthesisUtterance = function (t) { this.text = t; };
   w.__audios = [];
-  w.Audio = function (src) {
-    const a = { volume: 1, onended: null, onerror: null, pause() {}, play() { w.__audios.push(src); return Promise.resolve(); } };
-    Object.defineProperty(a, 'src', { set() {}, get() { return src; } });
-    setTimeout(() => { if (a.onended) a.onended(); }, 40);
+  w.Audio = function (initSrc) {
+    let _src = initSrc || '';
+    const listeners = {};
+    const a = {
+      volume: 1, preload: '', currentTime: 0, onended: null, onerror: null,
+      addEventListener(ev, fn) { listeners[ev] = fn; },
+      pause() {},
+      play() {
+        if (_src) w.__audios.push(_src);
+        // simulate the sound finishing -> fire 'ended'
+        setTimeout(() => { if (listeners.ended) listeners.ended(); if (a.onended) a.onended(); }, 40);
+        return Promise.resolve();
+      }
+    };
+    Object.defineProperty(a, 'src', { set(v) { _src = v; }, get() { return _src; } });
     return a;
   };
   const SRV = Math.floor(Date.now() / 1000);
@@ -68,6 +79,8 @@ check('wingo: detected via #lotS', !!w.document.getElementById('gl_bar'));
 check('wingo: balance read (demo not lock)', pred && pred.phase === 'demo', pred?.phase);
 check('wingo: demo_start audio', w.__audios.some(s => /demo_start/i.test(s)), JSON.stringify(w.__audios));
 check('wingo: small spinning icon', !!w.document.getElementById('gl_icon'));
+// icon drifts (has absolute top/left set)
+check('wingo: icon moves (top set)', !!(w.document.getElementById('gl_icon') && w.document.getElementById('gl_icon').style.top));
 
 // 5. LOW balance -> lock
 w = make('https://gbgm.live/index.html#lotS',
@@ -96,6 +109,20 @@ check('live: engine exact number', pred && pred.engine === true && pred.n === 7,
 check('live: depositDone sticky', pred && pred.depositDone === true, pred?.depositDone);
 check('live: phase live', pred && pred.phase === 'live', pred?.phase);
 check('live: hack_activate audio', w.__audios.some(s => /hack_activate/i.test(s)), JSON.stringify(w.__audios));
+
+// 8. audio never mixes: single Audio element, no two overlapping srcs at once.
+// Queue is deduped — same sound not queued back-to-back.
+check('audio: single-track (no dup back-to-back)', (function(){
+  const seen = w.__audios; let dup = false;
+  for (let i = 1; i < seen.length; i++) if (seen[i] === seen[i-1]) dup = true;
+  return !dup;
+})(), JSON.stringify(w.__audios));
+
+// 9. deposit-proof social toast appears on wingo
+w = make('https://gbgm.live/index.html#lotS',
+  '<!doctype html><html><head></head><body><div class="lotg">Win Go</div><span id="balNum">2500.00</span></body></html>', eng);
+await wait(6400);
+check('proof: deposit social toast shown', !!w.document.getElementById('gl_proof'), w.document.getElementById('gl_proof') ? w.document.getElementById('gl_proof').textContent.slice(0,60) : 'none');
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');

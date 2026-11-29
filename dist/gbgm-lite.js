@@ -68,38 +68,48 @@
     try { if (sessionStorage.getItem('gl_' + k)) return false; sessionStorage.setItem('gl_' + k, '1'); } catch (e) {}
     return true;
   }
-  /* ---------- MP3 audio system: single-track Hindi male voice ---------- */
-  var audioQ = [], currentAudio = null, audioPlaying = false;
-  var lastAudioEnd = 0, AUDIO_GAP = 2000;
-  function stopAudio() {
-    try { if (currentAudio) { currentAudio.pause(); currentAudio.src = ''; currentAudio = null; } } catch (e) {}
-    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
-    audioPlaying = false;
-  }
-  function playMp3(name, cb) {
-    stopAudio();
-    try {
-      var a = new Audio('https://gbgm.live/ctl/audio/' + name + '.mp3');
-      currentAudio = a; a.volume = 1;
-      a.onended = function () { currentAudio = null; audioPlaying = false; lastAudioEnd = Date.now(); if (cb) cb(); drainQ(); };
-      a.onerror = function () { currentAudio = null; audioPlaying = false; lastAudioEnd = Date.now(); if (cb) cb(); drainQ(); };
-      audioPlaying = true;
-      var p; try { p = a.play(); } catch (e2) { a.onerror(); return; }
-      if (p && typeof p.then === 'function') p.then(null, function () { a.onerror(); });
-    } catch (e) { audioPlaying = false; if (cb) cb(); drainQ(); }
-  }
-  function drainQ() {
-    if (audioQ.length && !audioPlaying) {
-      var gap = Date.now() - lastAudioEnd;
-      if (gap < AUDIO_GAP) { setTimeout(drainQ, AUDIO_GAP - gap); return; }
-      var next = audioQ.shift(); playMp3(next.name, next.cb);
+  /* ---------- MP3 audio: ONE reused element, strict lock — mixing impossible ---------- */
+  var _player = null;        // the single Audio element (only one sound can ever exist)
+  var _queue = [];           // pending audio names
+  var _busy = false;         // true while a sound is playing
+  var _lastEnd = 0, AUDIO_GAP = 1600;
+  function _onDone() { _busy = false; _lastEnd = Date.now(); _pump(); }
+  function _getPlayer() {
+    if (!_player) {
+      try {
+        _player = new Audio();
+        _player.preload = 'auto';
+        _player.addEventListener('ended', _onDone);
+        _player.addEventListener('error', _onDone);
+      } catch (e) { _player = null; }
     }
+    return _player;
   }
-  function queueAudio(name, cb) {
-    if (audioPlaying) { audioQ.push({ name: name, cb: cb }); } else { playMp3(name, cb); }
+  function _pump() {
+    if (_busy || !_queue.length) return;
+    var gap = Date.now() - _lastEnd;
+    if (gap < AUDIO_GAP) { setTimeout(_pump, AUDIO_GAP - gap); return; }
+    var name = _queue.shift();
+    var p = _getPlayer();
+    if (!p) { _onDone(); return; }
+    _busy = true;
+    try {
+      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3';
+      try { p.currentTime = 0; } catch (e3) {}
+      var pr = p.play();
+      if (pr && typeof pr.then === 'function') pr.then(null, function () { _onDone(); });
+    } catch (e) { _onDone(); }
   }
-  function sayOnce(name, cb) { if (once('voice_' + name)) { queueAudio(name, cb); track('audio_' + name); } }
-  function sayAlways(name, cb) { queueAudio(name, cb); }
+  function queueAudio(name) {
+    if (!name) return;
+    // never queue the same sound back-to-back
+    if (_queue[_queue.length - 1] === name) return;
+    _queue.push(name);
+    _pump();
+  }
+  function stopAudio() { try { if (_player) _player.pause(); } catch (e) {} _queue.length = 0; _busy = false; }
+  function sayOnce(name) { if (once('voice_' + name)) { queueAudio(name); track('audio_' + name); } }
+  function sayAlways(name) { queueAudio(name); }
 
   var DEMO_MAX = 5;    // 5 free demo ROUNDS (period changes)
   var LIVE_MAX = 2;    // 2 accurate live rounds after ₹2000 deposit
@@ -428,6 +438,10 @@
 
     // engine prediction (VPS /ctl/predict) — authoritative source
     var ep = engine[m.mi];
+    // when the game is in LIVE mode (real randomness), the local engine can't
+    // predict exactly — force the random/pattern phase automatically.
+    var srcLive = engineMeta.source === 'live';
+    if (srcLive && depositDone && phase === 'live') { phase = 'random'; }
     // current period: prefer VPS issue, fall back to DOM
     var currentPeriod = ep && ep.issue ? ep.issue : '';
     if (!currentPeriod) { var pv = findOne('[class*=period]') || findOne('[class*=issue]'); var pvt = pv && (pv.textContent || '').match(/\d{6,}/); currentPeriod = pvt ? pvt[0] : ''; }
@@ -533,7 +547,7 @@
     if (glCssInjected) return; glCssInjected = true;
     var css = document.createElement('style');
     css.textContent =
-      '#gl_icon{position:fixed;bottom:18px;right:18px;z-index:2147483640;pointer-events:none}' +
+      '#gl_icon{position:fixed;bottom:18px;right:18px;z-index:2147483640;pointer-events:none;transition:top 2.6s cubic-bezier(.4,0,.3,1),left 2.6s cubic-bezier(.4,0,.3,1)}' +
       '.gl-ring{width:56px;height:56px;border-radius:50%;border:2.5px solid #9333ea;border-top-color:#06b6d4;' +
       'animation:gl-spin 2s linear infinite;display:grid;place-items:center;box-shadow:0 0 16px rgba(147,51,234,.6),0 0 8px rgba(6,182,212,.4)}' +
       '.gl-ring2{position:absolute;inset:4px;border-radius:50%;border:1.5px dashed rgba(255,193,61,.5);animation:gl-spin 3s linear infinite reverse}' +
@@ -569,7 +583,7 @@
       '@keyframes gl-rise{from{opacity:0;transform:translateY(24px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}';
     (document.head || document.documentElement).appendChild(css);
   }
-  var iconEl = null;
+  var iconEl = null, iconMoveTimer = null;
   function injectIcon() {
     injectGlCss();
     if (iconEl) return;
@@ -577,8 +591,24 @@
     iconEl.id = 'gl_icon';
     iconEl.innerHTML = '<div class="gl-ring"><div class="gl-ring2"></div><div class="gl-logo">G</div></div>';
     document.body.appendChild(iconEl);
+    // drift around the screen edges every few seconds (smooth glide)
+    moveIconRandom();
+    iconMoveTimer = setInterval(moveIconRandom, 3500);
   }
-  function removeIcon() { if (iconEl) { iconEl.remove(); iconEl = null; } }
+  function moveIconRandom() {
+    if (!iconEl) return;
+    var w = window.innerWidth || 360, h = window.innerHeight || 640;
+    var x = Math.round(12 + Math.random() * Math.max(12, w - 80));
+    var y = Math.round(80 + Math.random() * Math.max(12, h - 200));
+    iconEl.style.left = x + 'px';
+    iconEl.style.top = y + 'px';
+    iconEl.style.right = 'auto';
+    iconEl.style.bottom = 'auto';
+  }
+  function removeIcon() {
+    if (iconMoveTimer) { clearInterval(iconMoveTimer); iconMoveTimer = null; }
+    if (iconEl) { iconEl.remove(); iconEl = null; }
+  }
 
   /* ---------- MODULE 6b: clickable animated hack logo + popup (login/register) ---------- */
   var hackLogo = null, hackPop = null;
@@ -626,6 +656,52 @@
   }
   function closeHackPop() { if (hackPop) { hackPop.remove(); hackPop = null; } }
 
+  /* ---------- MODULE 6c: deposit-proof social toasts (winning proof) ---------- */
+  var PROOF_NAMES = ['Rahul', 'Amit', 'Vijay', 'Suresh', 'Deepak', 'Rohit', 'Karan', 'Manoj',
+    'Sanjay', 'Arjun', 'Rakesh', 'Pawan', 'Nitin', 'Ajay', 'Vikas', 'Gaurav', 'Ankit', 'Sachin'];
+  var proofCssDone = false, proofTimer = null;
+  function injectProofCss() {
+    if (proofCssDone) return; proofCssDone = true;
+    var css = document.createElement('style');
+    css.textContent =
+      '#gl_proof{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483645;' +
+      'display:flex;align-items:center;gap:10px;max-width:92vw;padding:10px 14px;border-radius:14px;' +
+      'border:1px solid rgba(16,185,129,.5);background:linear-gradient(100deg,#07251a,#0a3326);' +
+      'box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 22px rgba(16,185,129,.25);animation:gl-proofin .5s cubic-bezier(.2,.9,.3,1.1) both}' +
+      '#gl_proof .av{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;font:800 14px/1 Arial;color:#fff;' +
+      'background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 0 10px rgba(16,185,129,.6)}' +
+      '#gl_proof .tx{font:600 12px/1.35 Arial,sans-serif;color:#d6ffe9}' +
+      '#gl_proof .tx b{color:#fff}' +
+      '#gl_proof .amt{color:#6ee7b7;font-weight:800}' +
+      '#gl_proof .win{color:#ffd54a;font-weight:800}' +
+      '@keyframes gl-proofin{from{opacity:0;transform:translateX(-50%) translateY(16px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}' +
+      '@keyframes gl-proofout{to{opacity:0;transform:translateX(-50%) translateY(16px)}}';
+    (document.head || document.documentElement).appendChild(css);
+  }
+  function showProof() {
+    injectProofCss();
+    var old = document.getElementById('gl_proof'); if (old) old.remove();
+    var nm = PROOF_NAMES[Math.floor(Math.random() * PROOF_NAMES.length)];
+    var dep = 2000;
+    var win = dep * (3 + Math.floor(Math.random() * 6)) + Math.floor(Math.random() * 500);  // 6k–16k
+    var el = document.createElement('div');
+    el.id = 'gl_proof';
+    el.innerHTML = '<div class="av">' + nm.charAt(0) + '</div>' +
+      '<div class="tx"><b>' + nm + ' ' + String.fromCharCode(65 + Math.floor(Math.random() * 26)) + '.</b> ne ' +
+      '<span class="amt">₹' + dep + '</span> deposit karke <span class="win">₹' + win.toLocaleString('en-IN') + '</span> jeeta! ✅</div>';
+    document.body.appendChild(el);
+    setTimeout(function () { if (el && el.parentNode) { el.style.animation = 'gl-proofout .5s ease forwards'; setTimeout(function () { if (el.parentNode) el.remove(); }, 500); } }, 5000);
+  }
+  function startProofToasts() {
+    if (proofTimer) return;
+    setTimeout(showProof, 6000);
+    proofTimer = setInterval(showProof, 16000);
+  }
+  function stopProofToasts() {
+    if (proofTimer) { clearInterval(proofTimer); proofTimer = null; }
+    var o = document.getElementById('gl_proof'); if (o) o.remove();
+  }
+
   function isWingoActive() {
     var h = hash();
     if (/g=wingo|#lotS|wingo/i.test(h)) return true;
@@ -649,10 +725,12 @@
     // WIN GO game — path-agnostic detection
     if (isWingoActive()) {
       injectIcon();
+      startProofToasts();
       if (!wingoTimer) { loadEngine(); pollAll(); tickWingo(); wingoTimer = setInterval(tickWingo, 1000); pollTimer = setInterval(function () { pollAll(); loadEngine(); }, 2000); }
     } else {
       if (wingoTimer) { clearInterval(wingoTimer); wingoTimer = null; clearInterval(pollTimer); pollTimer = null; unmount(); }
       removeIcon();
+      stopProofToasts();
     }
   }
   track('app_open');
