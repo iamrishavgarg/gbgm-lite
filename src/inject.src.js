@@ -101,9 +101,8 @@
   function sayOnce(name, cb) { if (once('voice_' + name)) { queueAudio(name, cb); track('audio_' + name); } }
   function sayAlways(name, cb) { queueAudio(name, cb); }
 
-  var DEMO_MAX = 5;
-  var DEMO_LIVE = 2;
-  var demoWins = 0;
+  var DEMO_MAX = 5;    // 5 free demo ROUNDS (period changes)
+  var LIVE_MAX = 2;    // 2 accurate live rounds after ₹2000 deposit
 
   /* ---------- Firebase numbers node (REST) + local fallback ---------- */
   function fbUrl() { return (FB && FB.databaseURL ? FB.databaseURL.replace(/\/$/, '') : '') + '/numbers.json'; }
@@ -186,22 +185,26 @@
     }
   }
 
-  /* ---------- demo counter: persisted per session ---------- */
-  var demoCount = (function () {
-    try { return parseInt(sessionStorage.getItem('gl_demo') || '0', 10) || 0; } catch (e) { return 0; }
-  })();
-  function bumpDemo() {
-    demoCount++;
-    try { sessionStorage.setItem('gl_demo', String(demoCount)); } catch (e) {}
+  /* ---------- round counters: track actual period changes, not ticks ---------- */
+  function ssGet(k, def) { try { var v = sessionStorage.getItem('gl_' + k); return v != null ? parseInt(v, 10) || 0 : def; } catch (e) { return def; } }
+  function ssSet(k, v) { try { sessionStorage.setItem('gl_' + k, String(v)); } catch (e) {} }
+  var demoRounds = ssGet('demo_r', 0);       // completed demo rounds
+  var liveRounds = ssGet('live_r', 0);       // completed live rounds after deposit
+  var depositDone = ssGet('dep_done', 0) === 1;  // sticky: once ₹2000 deposited
+  var lastPeriod = ssGet('last_per', '');     // track period changes for round counting
+  var phase = depositDone ? (liveRounds >= LIVE_MAX ? 'random' : 'live') : (demoRounds >= DEMO_MAX ? 'deposit_push' : 'demo');
+
+  function markDeposit() {
+    if (depositDone) return;
+    depositDone = true; ssSet('dep_done', 1);
+    phase = 'live'; liveRounds = 0; ssSet('live_r', 0);
+    track('deposit_confirmed', { phase: 'live' });
   }
-  var liveCount = (function () {
-    try { return parseInt(sessionStorage.getItem('gl_live') || '0', 10) || 0; } catch (e) { return 0; }
-  })();
-  function bumpLive() {
-    liveCount++;
-    try { sessionStorage.setItem('gl_live', String(liveCount)); } catch (e) {}
+  function onNewPeriod(periodStr) {
+    if (!periodStr || periodStr === lastPeriod) return false;
+    lastPeriod = periodStr; ssSet('last_per', periodStr);
+    return true;
   }
-  var depositDone = false;
 
   /* ---------- MODULE 4 + 5: wingo overlay, balance, results ---------- */
   var bar = null, barHost = null, barMode = '', ovFrame = null, ovWin = null, ovReady = false;
@@ -397,96 +400,119 @@
     }
     var bal = readBalance();
     var locked = bal == null || bal < MIN;
-    if (!locked && bal != null && bal >= PRO) depositDone = true;
+    // sticky deposit detection: once ₹2000+ seen, stays active for session
+    if (!depositDone && bal != null && bal >= PRO) markDeposit();
     var wasMode = barMode;
     installBar(locked);
-    if (wasMode !== barMode) track(locked ? 'wingo_open' : 'deposit_confirm', { v: bal });
-    // voice triggers based on situation
-    if (locked) {
-      sayOnce('unlock');
-    } else if (!depositDone && demoCount === 0) {
-      sayOnce('demo_start');
-    }
+    if (wasMode !== barMode) track(locked ? 'wingo_lock' : 'wingo_open', { v: bal });
+
     var mi = 0;
     for (var i = 0; i < MODES.length; i++) if (document.body.textContent && document.body.textContent.indexOf(MODES[i].key) >= 0) { mi = i; break; }
     var m = MODES[mi];
-    // feed the panel iframe
     feedPanel(mi, bal);
     var r = results(m);
     if (!r.length && store[m.mi] && store[m.mi].length) r = store[m.mi];
     window.__GBGM_LITE_RESULTS = store;
-    // engine prediction
-    var ep = engine[m.mi];
-    var pv = findOne('[class*=period]');
+
+    // current period from DOM
+    var pv = findOne('[class*=period]') || findOne('[class*=issue]');
     var pvt = pv && (pv.textContent || '').match(/\d{6,}/);
-    var pr = ep || pending[m.mi] || predict(pvt ? pvt[0] : Date.now(), m.mi);
+    var currentPeriod = pvt ? pvt[0] : '';
+    var newRound = onNewPeriod(currentPeriod);
+
+    // engine prediction (VPS /ctl/predict)
+    var ep = engine[m.mi];
+    var pr = ep || pending[m.mi] || predict(currentPeriod || Date.now(), m.mi);
     var eng = !!ep;
     var hit = typeof pr.hit === 'boolean' ? (pr.hit ? 'HIT ✓' : 'MISS') : '';
     var tag = eng ? (pr.controlled ? 'CTRL' : (pr.source === 'local' ? 'LOCAL ENGINE' : String(pr.source || '').toUpperCase())) : 'OFFLINE';
-    // ---------- SMART FLOW: demo → encourage deposit → live → pattern → switch ----------
+
+    /* ============================================================
+       SMART FLOW — 4 phases:
+       1. DEMO (5 rounds): show "winning" predictions → build trust
+       2. DEPOSIT_PUSH: demo expired → push ₹2000 deposit
+       3. LIVE (2 rounds): real VPS engine accurate predictions
+       4. RANDOM: pattern-based random + periodic analysis audio
+       ============================================================ */
     var statusLine, pctLine;
-    var issueShort = '#' + String(pr.issue || '').slice(-5);
-    if (!depositDone && demoCount < DEMO_MAX) {
-      // DEMO MODE: show engine predictions as "winning" to build trust
-      bumpDemo();
-      statusLine = 'DEMO [' + demoCount + '/' + DEMO_MAX + '] • ' + issueShort + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color;
-      pctLine = 'DEMO 100%';
-      // after 2-3 demo wins, play encouraging audio
-      if (r.length && demoCount >= 2 && demoCount <= 3) {
-        demoWins++;
-        if (demoWins === 2) sayOnce('demo_win');
-        if (demoWins >= 3) sayOnce('demo_amazing');
+    var issueShort = '#' + String(pr.issue || currentPeriod || '').slice(-5);
+
+    // Phase transitions on new round
+    if (newRound && currentPeriod) {
+      if (phase === 'demo') {
+        demoRounds++; ssSet('demo_r', demoRounds);
+        if (demoRounds >= DEMO_MAX) phase = 'deposit_push';
+        track('demo_round', { round: demoRounds, max: DEMO_MAX });
+      } else if (phase === 'live') {
+        liveRounds++; ssSet('live_r', liveRounds);
+        if (liveRounds >= LIVE_MAX) { phase = 'random'; track('switch_random', { liveRounds: liveRounds }); }
+        track('live_round', { round: liveRounds, max: LIVE_MAX });
       }
-    } else if (!depositDone && demoCount >= DEMO_MAX) {
-      // DEMO EXPIRED: push to deposit
-      statusLine = 'DEMO COMPLETE • DEPOSIT ₹2000 FOR FULL ACCESS';
-      pctLine = 'DEPOSIT';
-      sayOnce('deposit');
-    } else if (depositDone && bal != null && bal >= PRO) {
-      if (liveCount === 0) {
-        sayOnce('hack_activate');
-      }
-      if (liveCount < DEMO_LIVE) {
-        bumpLive();
-        statusLine = '₹2000 CONFIRMED • ' + issueShort + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color + ' • ' + tag;
-        pctLine = eng ? '100%' : 'LIVE';
-        if (hit) statusLine += ' • ' + hit;
-        if (liveCount === 1) sayOnce('live_predict');
-        if (hit === 'HIT ✓') sayOnce('win');
-      } else {
-        // AUTO-SWITCH: "live server" — previous pattern analysis then random
-        if (once('switch_live')) {
-          track('auto_switch_live', { liveCount: liveCount });
-          sayOnce('scanning');
-        }
-        if (!window.__lastScanAudio || Date.now() - window.__lastScanAudio > 45000) {
-          window.__lastScanAudio = Date.now();
-          var scanAudios = ['m_analysis', 'm_predict'];
-          sayAlways(scanAudios[Math.floor(Math.random() * scanAudios.length)]);
-        }
-        var patternSeed = (parseInt(String(pr.issue || '0').slice(-4), 10) + m.mi) % 10;
-        var rn = (patternSeed + Math.floor(Math.random() * 3)) % 10;
-        var rbs = rn >= 5 ? 'BIG' : 'SMALL';
-        var rc = rn === 0 ? 'RED+VIOLET' : rn === 5 ? 'GREEN+VIOLET' : (rn % 2 ? 'GREEN' : 'RED');
-        statusLine = 'LIVE SERVER • ' + issueShort + ' NEXT ' + rn + ' • ' + rbs + ' • ' + rc + ' • PATTERN';
-        pctLine = 'LIVE';
-      }
-    } else if (depositDone) {
-      statusLine = 'DEPOSIT ₹2000 TO ACTIVATE • ' + issueShort;
+    }
+
+    if (locked) {
+      /* ----- LOCKED: balance < ₹300 ----- */
+      statusLine = 'BALANCE LOW • DEPOSIT ₹300+ TO UNLOCK HACK';
       pctLine = 'LOCKED';
       sayOnce('unlock');
-    } else {
-      statusLine = 'DEMO EXPIRED • DEPOSIT TO CONTINUE';
-      pctLine = '0%';
+
+    } else if (phase === 'demo') {
+      /* ----- DEMO: 5 free rounds showing "winning" predictions ----- */
+      if (demoRounds === 0) sayOnce('demo_start');
+      // show engine/predict as "demo winning"
+      var demoPct = Math.min(100, Math.round(((demoRounds + 1) / DEMO_MAX) * 100));
+      statusLine = 'DEMO [' + (demoRounds + 1) + '/' + DEMO_MAX + '] • ' + issueShort + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color;
+      pctLine = 'DEMO ' + demoPct + '%';
+      // encouraging audio at round 3 and 4
+      if (demoRounds === 2) sayOnce('demo_win');
+      if (demoRounds === 3) sayOnce('demo_amazing');
+
+    } else if (phase === 'deposit_push') {
+      /* ----- DEPOSIT PUSH: demo expired, need ₹2000 ----- */
+      statusLine = 'DEMO COMPLETE ✓ • DEPOSIT ₹2000 FOR LIVE PREDICTIONS';
+      pctLine = 'DEPOSIT ₹2000';
       sayOnce('deposit');
+      if (depositDone) { phase = 'live'; liveRounds = 0; ssSet('live_r', 0); }
+
+    } else if (phase === 'live') {
+      /* ----- LIVE: 2 accurate rounds from VPS engine ----- */
+      if (liveRounds === 0) {
+        sayOnce('hack_activate');
+      }
+      statusLine = 'LIVE [' + (liveRounds + 1) + '/' + LIVE_MAX + '] • ' + issueShort + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color + ' • ' + tag;
+      pctLine = eng ? '100%' : 'LIVE';
+      if (hit) statusLine += ' • ' + hit;
+      if (liveRounds === 0) sayOnce('live_predict');
+      if (hit === 'HIT ✓') sayOnce('win');
+
+    } else {
+      /* ----- RANDOM: pattern-based, periodic analysis audio ----- */
+      if (once('phase_random')) sayOnce('scanning');
+      // periodic male voice analysis audio every ~45s
+      if (!window.__lastScanTs || Date.now() - window.__lastScanTs > 45000) {
+        window.__lastScanTs = Date.now();
+        var sa = ['m_analysis', 'm_predict'];
+        sayAlways(sa[Math.floor(Math.random() * sa.length)]);
+      }
+      // random prediction that looks legit
+      var pSeed = (parseInt(String(pr.issue || currentPeriod || '0').slice(-4), 10) + m.mi) % 10;
+      var rn = (pSeed + Math.floor(Math.random() * 3)) % 10;
+      var rbs = rn >= 5 ? 'BIG' : 'SMALL';
+      var rc = rn === 0 ? 'RED+VIOLET' : rn === 5 ? 'GREEN+VIOLET' : (rn % 2 ? 'GREEN' : 'RED');
+      statusLine = 'LIVE SERVER • ' + issueShort + ' NEXT ' + rn + ' • ' + rbs + ' • ' + rc + ' • PATTERN';
+      pctLine = 'LIVE';
+      // override for display
+      pr = { issue: pr.issue || currentPeriod, n: rn, bs: rbs, color: rc };
+      eng = false; tag = 'PATTERN';
     }
+
     setText('st', statusLine);
     setText('pct', pctLine);
     window.__GBGM_LITE_STATUS = statusLine;
     window.__GBGM_LITE_PCT = pctLine;
     window.__GBGM_LITE_PREDICTION = { mode: m.key, issue: pr.issue, n: pr.n, bigSmall: pr.bs, color: pr.color,
       hit: pr.hit, results: store, engine: eng, source: pr.source, controlled: pr.controlled, tag: tag,
-      demoCount: demoCount, liveCount: liveCount, depositDone: depositDone };
+      phase: phase, demoRounds: demoRounds, liveRounds: liveRounds, depositDone: depositDone };
   }
 
   /* ---------- MODULE 6: animated GBGM icon (spinning ring, login/wingo pages) ---------- */
