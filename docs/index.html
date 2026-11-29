@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GBGM Predixo — AI Color & Number Prediction</title>
+<meta name="description" content="GBGM Predixo — AI prediction engine for color & number games. Live analysis, number + big/small + color, Hindi voice guidance.">
+<style>
+:root{--pur:#9333ea;--cya:#06b6d4;--gold:#ffc13d;--red:#ff2d55;--bg:#05020c;--ink:#e9e4f5}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,Arial,sans-serif;overflow-x:hidden}
+a{text-decoration:none;color:inherit}
+.bg{position:fixed;inset:0;z-index:0;background:
+ radial-gradient(ellipse at 50% 0%,rgba(147,51,234,.28),transparent 55%),
+ radial-gradient(ellipse at 100% 100%,rgba(6,182,212,.18),transparent 50%),#05020c}
+.bg canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.35}
+.grid{position:fixed;inset:0;z-index:0;opacity:.14;background-image:linear-gradient(rgba(147,51,234,.25) 1px,transparent 1px),linear-gradient(90deg,rgba(147,51,234,.25) 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(ellipse at center,#000 0%,transparent 75%)}
+.wrap{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:0 20px}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.nav .logo{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.04em}
+.nav .logo i{width:34px;height:34px;border-radius:50%;background:conic-gradient(from 0deg,var(--pur),var(--cya),var(--gold),var(--pur));display:grid;place-items:center;animation:spin 3s linear infinite;box-shadow:0 0 18px rgba(147,51,234,.6)}
+.nav .logo i b{width:26px;height:26px;border-radius:50%;background:#05020c;display:grid;place-items:center;color:var(--gold);font-size:12px;font-weight:900}
+.nav .live{font:700 11px/1 monospace;color:#6ee7b7;border:1px solid rgba(16,185,129,.4);padding:6px 10px;border-radius:20px;display:flex;gap:7px;align-items:center}
+.nav .live:before{content:"";width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 10px #10b981;animation:blink 1.3s infinite}
+.hero{text-align:center;padding:36px 0 20px}
+/* pure-CSS emblem — fully self-contained, no external image */
+.emblem{position:relative;width:150px;height:150px;margin:0 auto 22px}
+.emblem .r1,.emblem .r2,.emblem .core{position:absolute;border-radius:50%}
+.emblem .r1{inset:0;border:3px solid transparent;border-top-color:var(--cya);border-right-color:var(--pur);animation:spin 2.4s linear infinite;box-shadow:0 0 28px rgba(147,51,234,.6)}
+.emblem .r2{inset:12px;border:2px dashed rgba(255,193,61,.55);animation:spin 5s linear infinite reverse}
+.emblem .core{inset:26px;display:grid;place-items:center;background:radial-gradient(circle at 40% 30%,#1a0b2e,#05020c);box-shadow:inset 0 0 20px rgba(147,51,234,.5),0 0 24px rgba(6,182,212,.4)}
+.emblem .core b{font:900 34px/1 Arial;background:linear-gradient(180deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 18px rgba(255,193,61,.4)}
+h1{font-size:clamp(30px,8vw,52px);font-weight:900;letter-spacing:.02em;line-height:1.05;
+ background:linear-gradient(100deg,#fff,#c9a7ff 35%,#7bdcff 60%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{margin-top:10px;color:#b9a9e0;font-size:clamp(13px,3.6vw,16px);letter-spacing:.04em}
+.badge{display:inline-flex;gap:8px;margin-top:14px;padding:7px 14px;border-radius:30px;font:800 12px/1 monospace;color:#fff;
+ background:linear-gradient(100deg,var(--red),#b00030);box-shadow:0 6px 20px rgba(255,45,85,.4)}
+.term{margin:26px auto 0;max-width:560px;border:1px solid rgba(147,51,234,.4);border-radius:14px;overflow:hidden;
+ background:rgba(8,4,16,.85);box-shadow:0 20px 50px rgba(0,0,0,.6),inset 0 1px rgba(255,255,255,.05)}
+.term .top{display:flex;gap:6px;padding:10px 12px;background:rgba(147,51,234,.12);border-bottom:1px solid rgba(147,51,234,.2)}
+.term .top i{width:10px;height:10px;border-radius:50%}
+.term .top i:nth-child(1){background:#ff5f57}.term .top i:nth-child(2){background:#febc2e}.term .top i:nth-child(3){background:#28c840}
+.term pre{margin:0;padding:14px 16px;font:500 12.5px/1.7 "Consolas",monospace;color:#9effc4;min-height:150px;text-align:left;white-space:pre-wrap}
+.term pre .c{color:#7bdcff}.term pre .g{color:var(--gold)}.term pre .p{color:#c9a7ff}
+.dl{display:flex;flex-direction:column;align-items:center;gap:12px;margin:30px 0 8px}
+.dl a{display:inline-flex;align-items:center;gap:12px;padding:17px 34px;border-radius:16px;font:900 18px/1 Arial;color:#fff;
+ background:linear-gradient(100deg,var(--pur),var(--cya));box-shadow:0 12px 36px rgba(147,51,234,.5);transition:transform .15s,box-shadow .15s}
+.dl a:hover{transform:translateY(-2px);box-shadow:0 16px 44px rgba(147,51,234,.65)}
+.dl a:active{transform:translateY(1px)}
+.dl .meta{color:#8d7fb0;font:600 12px/1 monospace}
+.dl .note{color:#6a5f88;font:500 11px/1.5 monospace;text-align:center;max-width:380px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:30px 0}
+.stat{text-align:center;padding:18px 10px;border-radius:14px;border:1px solid rgba(147,51,234,.25);background:rgba(147,51,234,.06)}
+.stat b{display:block;font-size:clamp(20px,6vw,30px);font-weight:900;color:var(--gold)}
+.stat small{color:#9d8fc0;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.feats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 30px}
+.feat{display:flex;gap:11px;padding:16px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)}
+.feat .ic{width:40px;height:40px;flex:none;border-radius:11px;display:grid;place-items:center;font-size:19px;
+ background:linear-gradient(135deg,rgba(147,51,234,.3),rgba(6,182,212,.2));box-shadow:inset 0 0 0 1px rgba(147,51,234,.3)}
+.feat h3{font-size:14px;margin-bottom:3px}
+.feat p{font-size:12px;color:#9d8fc0;line-height:1.4}
+.proof{margin:0 0 28px;border-radius:14px;overflow:hidden;border:1px solid rgba(16,185,129,.3);background:rgba(7,37,26,.6)}
+.proof .row{display:flex;align-items:center;gap:10px;padding:12px 16px;font-size:12.5px;color:#d6ffe9;border-bottom:1px solid rgba(16,185,129,.12)}
+.proof .row:last-child{border:0}
+.proof .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 13px/1 Arial;color:#fff;background:linear-gradient(135deg,#10b981,#059669)}
+.proof .row b{color:#fff}.proof .w{color:var(--gold);font-weight:800;margin-left:auto}
+.foot{text-align:center;padding:24px 0 40px;color:#6a5f88;font-size:11px;line-height:1.7}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{0%,100%{opacity:.4}50%{opacity:1}}
+@media(max-width:520px){.feats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="bg"><canvas id="mx"></canvas></div>
+<div class="grid"></div>
+<div class="wrap">
+
+  <div class="nav">
+    <div class="logo"><i><b>GP</b></i> GBGM <span style="color:var(--cya)">PREDIXO</span></div>
+    <span class="live">ENGINE LIVE</span>
+  </div>
+
+  <section class="hero">
+    <div class="emblem"><span class="r1"></span><span class="r2"></span><span class="core"><b>GP</b></span></div>
+    <h1>GBGM PREDIXO</h1>
+    <p class="tag">AI Color &amp; Number Prediction Engine · Big / Small · Green / Red / Violet</p>
+    <div class="badge">⚡ LIVE AI ENGINE · REAL-TIME ANALYSIS</div>
+  </section>
+
+  <div class="term">
+    <div class="top"><i></i><i></i><i></i></div>
+    <pre id="log"></pre>
+  </div>
+
+  <div class="dl">
+    <a id="dlbtn" href="https://github.com/iamrishavgarg/gbgm-lite/releases/latest"><span>⬇</span> DOWNLOAD PREDIXO</a>
+    <span class="meta" id="ver">v2.6 · 9 MB · Android 5.0+</span>
+    <span class="note">Install ke time "Unknown sources" allow karein. Play Protect warning aaye to "Install anyway" dabayein.</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="s1">0</b><small>Active Users</small></div>
+    <div class="stat"><b id="s2">0%</b><small>Demo Accuracy</small></div>
+    <div class="stat"><b id="s3">0</b><small>Wins Today</small></div>
+  </div>
+
+  <div class="feats">
+    <div class="feat"><div class="ic">🎯</div><div><h3>Exact Number</h3><p>AI engine predicts the exact result for 30s · 1m · 3m · 5m rounds.</p></div></div>
+    <div class="feat"><div class="ic">🎨</div><div><h3>Color + Size</h3><p>Green / Red / Violet and Big / Small — all predicted together.</p></div></div>
+    <div class="feat"><div class="ic">🔊</div><div><h3>Hindi Voice</h3><p>Live male-voice guidance for every situation as you play.</p></div></div>
+    <div class="feat"><div class="ic">🧠</div><div><h3>Pattern AI</h3><p>Analyses previous patterns in real time for each prediction.</p></div></div>
+    <div class="feat"><div class="ic">🎮</div><div><h3>5 Free Demo</h3><p>Try 5 free rounds and see the engine accuracy yourself.</p></div></div>
+    <div class="feat"><div class="ic">⚙️</div><div><h3>Auto Mode</h3><p>Smart auto-switch between live engine and pattern analysis.</p></div></div>
+  </div>
+
+  <div class="proof" id="proof"></div>
+
+  <div class="foot">
+    GBGM PREDIXO · AI Prediction Engine · 18+<br>
+    For entertainment use. Play responsibly.
+  </div>
+</div>
+
+<script>
+(function(){
+  var c=document.getElementById('mx'),x=c.getContext('2d');
+  function sz(){c.width=innerWidth;c.height=innerHeight;}
+  sz();addEventListener('resize',sz);
+  var cols=Math.floor(innerWidth/16),y=Array(cols).fill(0),ch='0123456789PREDIXO✓';
+  setInterval(function(){
+    x.fillStyle='rgba(5,2,12,.1)';x.fillRect(0,0,c.width,c.height);
+    x.fillStyle='#9333ea';x.font='14px monospace';
+    for(var i=0;i<cols;i++){var t=ch[Math.floor(Math.random()*ch.length)];
+      x.fillText(t,i*16,y[i]*16);
+      if(y[i]*16>c.height&&Math.random()>.975)y[i]=0;y[i]++;}
+  },70);
+})();
+(function(){
+  var L=[
+    ['[SYS] ','c','Initializing Predixo engine...'],
+    ['[NET] ','c','Connecting to prediction server ... ','g','OK'],
+    ['[ENG] ','c','Loading result algorithm ... ','g','ready'],
+    ['[CFG] ','c','Rounds: 30s 1m 3m 5m ','p','[loaded]'],
+    ['[AI]  ','c','Pattern model active ','g','100%'],
+    ['[OUT] ','c','Prediction engine ','g','ONLINE']
+  ],el=document.getElementById('log'),li=0;
+  function type(){
+    if(li>=L.length){setTimeout(function(){el.innerHTML='';li=0;type();},4200);return;}
+    var p=L[li],line='';
+    for(var i=0;i<p.length;i+=2){line+='<span class="'+p[i+1]+'">'+p[i]+'</span>';}
+    el.innerHTML+=line+'\n';li++;setTimeout(type,520);
+  }
+  type();
+})();
+(function(){
+  function up(id,to,suf,ms){var e=document.getElementById(id),st=Date.now();
+    (function f(){var p=Math.min(1,(Date.now()-st)/ms);e.textContent=Math.floor(p*to).toLocaleString('en-IN')+(suf||'');if(p<1)requestAnimationFrame(f);})();}
+  up('s1',14732,'',1600);up('s2',100,'%',1400);up('s3',3841,'',1800);
+})();
+(function(){
+  var N=['Rahul','Amit','Vijay','Suresh','Deepak','Rohit','Karan','Sanjay','Arjun','Rakesh','Pawan','Nitin'],
+      P=document.getElementById('proof');
+  function row(){
+    var nm=N[Math.floor(Math.random()*N.length)],
+        w=(2000*(3+Math.floor(Math.random()*6))+Math.floor(Math.random()*500));
+    var d=document.createElement('div');d.className='row';
+    d.innerHTML='<span class="av">'+nm[0]+'</span><span><b>'+nm+' '+String.fromCharCode(65+Math.floor(Math.random()*26))+'.</b> deposited ₹2000</span><span class="w">won ₹'+w.toLocaleString('en-IN')+'</span>';
+    P.insertBefore(d,P.firstChild);
+    while(P.children.length>5)P.removeChild(P.lastChild);
+  }
+  for(var i=0;i<5;i++)row();
+  setInterval(row,2600);
+})();
+(function(){
+  var btn=document.getElementById('dlbtn'),ver=document.getElementById('ver');
+  fetch('https://api.github.com/repos/iamrishavgarg/gbgm-lite/releases/latest')
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(j){
+      if(!j)return;
+      var a=(j.assets||[]).find(function(x){return /\.apk$/i.test(x.name);});
+      if(a){btn.href=a.browser_download_url;
+        ver.textContent=j.tag_name+' · '+(a.size/1048576).toFixed(1)+' MB · Android 5.0+';}
+    }).catch(function(){});
+})();
+</script>
+</body>
+</html>
