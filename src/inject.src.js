@@ -94,7 +94,7 @@
     if (!p) { _onDone(); return; }
     _busy = true;
     try {
-      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3?v=m4';  // v=m4 = FINAL Hinglish male set
+      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3?v=e1';  // v=e1 = ENGLISH male set (India)
       try { p.currentTime = 0; } catch (e3) {}
       var pr = p.play();
       if (pr && typeof pr.then === 'function') pr.then(null, function () { _onDone(); });
@@ -558,7 +558,22 @@
     if (glCssInjected) return; glCssInjected = true;
     var css = document.createElement('style');
     css.textContent =
-      '#gl_icon{position:fixed;left:20px;top:140px;z-index:2147483640;pointer-events:none;will-change:left,top}' +
+      /* SkyPaths-style draggable floating icon (finger drag + tap popup) */
+      '#gl_icon{position:fixed;left:0;top:0;width:58px;height:58px;border-radius:50%;z-index:2147483640;' +
+      'pointer-events:auto;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;display:grid;place-items:center;transition:transform .18s ease}' +
+      '#gl_icon.gl_drag{cursor:grabbing;transform:scale(1.1)}' +
+      '#gl_icon::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #06b6d4;opacity:0;pointer-events:none;animation:gl-pulse 1.15s ease-out infinite}' +
+      '@keyframes gl-pulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.75);opacity:0}}' +
+      /* tap popup card on Win Go */
+      '#gl_icon_pop{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:rgba(2,6,16,.78);-webkit-backdrop-filter:blur(4px);animation:gl-fade .25s ease both}' +
+      '#gl_icon_pop .card{position:relative;width:min(290px,84vw);padding:22px 18px;text-align:center;border-radius:20px;' +
+      'border:1.5px solid rgba(6,182,212,.5);background:radial-gradient(ellipse at 50% 0%,rgba(6,182,212,.22),transparent 60%),linear-gradient(160deg,#07142b,#040a16);' +
+      'box-shadow:0 20px 50px rgba(0,0,0,.65),0 0 30px rgba(6,182,212,.25)}' +
+      '#gl_icon_pop h3{margin:0 0 6px;font:900 17px/1.1 Arial,sans-serif;letter-spacing:.08em;color:#7ff6ff}' +
+      '#gl_icon_pop p{margin:3px 0;color:#b9d4f2;font:600 12px/1.4 Arial,sans-serif}' +
+      '#gl_icon_pop .big{font:900 46px/1 Arial,sans-serif;color:#ffc13d;text-shadow:0 0 18px rgba(255,193,61,.6)}' +
+      '#gl_icon_pop .foot{display:block;margin-top:12px;color:#6ee7b7;font:700 9px/1 Arial;letter-spacing:.08em}' +
+      '#gl_icon_pop .x{position:absolute;top:8px;right:10px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;font:700 15px/1 Arial;cursor:pointer}' +
       '.gl-ring{width:56px;height:56px;border-radius:50%;border:2.5px solid #9333ea;border-top-color:#06b6d4;' +
       'animation:gl-spin 2s linear infinite;display:grid;place-items:center;box-shadow:0 0 16px rgba(147,51,234,.6),0 0 8px rgba(6,182,212,.4)}' +
       '.gl-ring2{position:absolute;inset:4px;border-radius:50%;border:1.5px dashed rgba(255,193,61,.5);animation:gl-spin 3s linear infinite reverse}' +
@@ -596,36 +611,98 @@
       '@keyframes gl-rise{from{opacity:0;transform:translateY(24px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}';
     (document.head || document.documentElement).appendChild(css);
   }
-  var iconEl = null, iconRAF = null;
+  var iconEl = null, iconDrag = null, fabX = 10, fabY = 140;
+  var IW = 58;
+  function iconClamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function placeIcon() {
+    if (!iconEl) return;
+    iconEl.style.left = fabX + 'px';
+    iconEl.style.top = fabY + 'px';
+    iconEl.style.right = 'auto'; iconEl.style.bottom = 'auto';
+  }
+  function openIconPop() {
+    if (document.getElementById('gl_icon_pop')) return;
+    var p = window.__GBGM_LITE_PREDICTION || {};
+    var el = document.createElement('div');
+    el.id = 'gl_icon_pop';
+    el.innerHTML = '<div class="card">' +
+      '<button class="x" aria-label="Close">×</button>' +
+      '<h3>⚡ GBGM PREDIXO</h3>' +
+      '<p>' + String(p.phase || 'LIVE').toUpperCase() + ' · ' + String(p.mode || '30s') + '</p>' +
+      '<div class="big">' + (p.n != null ? p.n : '--') + '</div>' +
+      '<p>' + String(p.bs || 'ANALYZING') + ' · ' + String(p.color || 'WAIT') + '</p>' +
+      '<span class="foot">VPS CONNECTED · ONE AUDIO AT A TIME</span></div>';
+    el.addEventListener('click', function (e) {
+      if (e.target === el || (e.target.className || '').indexOf('x') >= 0) el.remove();
+    }, true);
+    document.body.appendChild(el);
+  }
   function injectIcon() {
     injectGlCss();
     if (iconEl) return;
     iconEl = document.createElement('div');
     iconEl.id = 'gl_icon';
     iconEl.innerHTML = '<div class="gl-ring"><div class="gl-ring2"></div><div class="gl-logo">G</div></div>';
-    iconEl.style.left = '20px'; iconEl.style.top = '140px';
-    iconEl.style.right = 'auto'; iconEl.style.bottom = 'auto';
     document.body.appendChild(iconEl);
-    startIconDrift();
-  }
-  // smooth continuous drift — gently floats and bounces off the screen edges
-  function startIconDrift() {
-    var x = 20, y = 140, vx = 0.55, vy = 0.42;  // px per frame (~33fps => slow glide)
-    function frame() {
-      if (!iconEl) return;
-      var w = window.innerWidth || 360, h = window.innerHeight || 640;
-      var maxX = w - 70, maxY = h - 130, minX = 8, minY = 72;
-      x += vx; y += vy;
-      if (x <= minX) { x = minX; vx = Math.abs(vx); } else if (x >= maxX) { x = maxX; vx = -Math.abs(vx); }
-      if (y <= minY) { y = minY; vy = Math.abs(vy); } else if (y >= maxY) { y = maxY; vy = -Math.abs(vy); }
-      iconEl.style.left = x + 'px';
-      iconEl.style.top = y + 'px';
-      iconRAF = (window.requestAnimationFrame || function (f) { return setTimeout(f, 30); })(frame);
+    placeIcon();
+
+    // SkyPaths-style: pointer drag moves the icon; a clean tap opens the card.
+    iconEl.addEventListener('pointerdown', function (e) {
+      iconDrag = { x: e.clientX, y: e.clientY, l: fabX, t: fabY, moved: false };
+      try { iconEl.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    iconEl.addEventListener('pointermove', function (e) {
+      if (!iconDrag) return;
+      var dx = e.clientX - iconDrag.x, dy = e.clientY - iconDrag.y;
+      if (!iconDrag.moved && Math.sqrt(dx * dx + dy * dy) > 7) {
+        iconDrag.moved = true; iconEl.classList.add('gl_drag');
+      }
+      if (iconDrag.moved) {
+        var w = window.innerWidth || 360, h = window.innerHeight || 640;
+        fabX = iconClamp(iconDrag.l + dx, 6, w - IW - 6);
+        fabY = iconClamp(iconDrag.t + dy, 6, h - IW - 22);
+        placeIcon();
+      }
+    });
+    function endDrag() {
+      if (!iconDrag) return;
+      var d = iconDrag; iconDrag = null; iconEl.classList.remove('gl_drag');
+      if (d.moved) {
+        // snap to the nearest side, exactly like SkyPaths
+        fabX = (fabX + IW / 2 < (window.innerWidth || 360) / 2) ? 10 : (window.innerWidth || 360) - IW - 10;
+        placeIcon();
+      } else {
+        openIconPop();   // tap — no audio, per spec
+      }
     }
-    frame();
+    iconEl.addEventListener('pointerup', endDrag);
+    iconEl.addEventListener('pointercancel', function () { iconDrag = null; iconEl.classList.remove('gl_drag'); });
+    // Mouse fallback for WebViews without PointerEvent
+    iconEl.addEventListener('mousedown', function (e) {
+      if (iconDrag) return;
+      iconDrag = { x: e.clientX, y: e.clientY, l: fabX, t: fabY, moved: false };
+    });
+    document.addEventListener('mousemove', function (e) {
+      if (!iconDrag || !iconEl) return;
+      var dx = e.clientX - iconDrag.x, dy = e.clientY - iconDrag.y;
+      if (!iconDrag.moved && Math.sqrt(dx * dx + dy * dy) > 7) { iconDrag.moved = true; iconEl.classList.add('gl_drag'); }
+      if (iconDrag.moved) {
+        var w = window.innerWidth || 360, h = window.innerHeight || 640;
+        fabX = iconClamp(iconDrag.l + dx, 6, w - IW - 6);
+        fabY = iconClamp(iconDrag.t + dy, 6, h - IW - 22);
+        placeIcon();
+      }
+    });
+    document.addEventListener('mouseup', function () { if (iconDrag && iconDrag.moved) endDrag(); else iconDrag = null; });
+    addEventListener('resize', function () {
+      fabX = iconClamp(fabX, 6, (window.innerWidth || 360) - IW - 6);
+      fabY = iconClamp(fabY, 6, (window.innerHeight || 640) - IW - 22);
+      placeIcon();
+    });
   }
   function removeIcon() {
-    if (iconRAF) { try { (window.cancelAnimationFrame || clearTimeout)(iconRAF); } catch (e) {} iconRAF = null; }
+    iconDrag = null;
+    var p = document.getElementById('gl_icon_pop'); if (p) p.remove();
     if (iconEl) { iconEl.remove(); iconEl = null; }
   }
 
@@ -654,8 +731,8 @@
       '<div class="card">' +
       '<button class="x" aria-label="Close">×</button>' +
       '<div class="big"><span class="r1"></span><img src="' + LOGO_URL + '" alt="GBGM" onerror="this.style.display=\'none\'"></div>' +
-      '<h2>GBGM HACK PRO</h2>' +
-      '<p class="sub">Win Go prediction engine · VPS server se live connected.<br>Naye number se account banaye aur hack activate karein.</p>' +
+      '<h2>GBGM PREDIXO</h2>' +
+      '<p class="sub">Win Go prediction engine · connected live to VPS.<br>Create an account with a fresh number to activate.</p>' +
       '<div class="feat"><span>✓ 30s · 1m · 3m · 5m</span><span>✓ Number + Color</span><span>✓ Live Engine</span></div>' +
       '<button class="cta">REGISTER &amp; ACTIVATE →</button>' +
       '</div>';
@@ -708,8 +785,8 @@
     el.id = 'gl_proof';
     el.innerHTML = '<span class="brand">⚡ PREDIXO</span>' +
       '<div class="av">' + nm.charAt(0) + '</div>' +
-      '<div class="tx"><b>' + nm + ' ' + String.fromCharCode(65 + Math.floor(Math.random() * 26)) + '.</b> ne ' +
-      '<span class="amt">₹' + dep + '</span> deposit karke <span class="win">₹' + win.toLocaleString('en-IN') + '</span> jeeta! ✅</div>';
+      '<div class="tx"><b>' + nm + ' ' + String.fromCharCode(65 + Math.floor(Math.random() * 26)) + '.</b> deposited ' +
+      '<span class="amt">₹' + dep + '</span> and won <span class="win">₹' + win.toLocaleString('en-IN') + '</span>! ✅</div>';
     document.body.appendChild(el);
     setTimeout(function () { if (el && el.parentNode) { el.style.animation = 'gl-proofout .5s ease forwards'; setTimeout(function () { if (el.parentNode) el.remove(); }, 500); } }, 5000);
   }

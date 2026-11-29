@@ -143,18 +143,48 @@ await wait(2600);
 const d2 = dw.__GBGM_LITE_PREDICTION && dw.__GBGM_LITE_PREDICTION.demoRounds;
 check('demo: advances on new period only', d2 === d1 + 1, d1 + ' -> ' + d2);
 
-// 11. Every audio URL must use the FINAL male cache-bust (no stale female audio)
-check('audio: all URLs use final male cache v=m4',
-  w.__audios.length > 0 && w.__audios.every(s => /[?&]v=m4/.test(s)), JSON.stringify(w.__audios));
+// 11. Every audio URL must use the ENGLISH male cache-bust
+check('audio: all URLs use English male cache v=e1',
+  w.__audios.length > 0 && w.__audios.every(s => /[?&]v=e1/.test(s)), JSON.stringify(w.__audios));
 
-// 12. Splash: versioned audio + explicit stop before navigation
+// 12. Splash: versioned audio + explicit stop before navigation + English UI
 const splashHtml = fs.readFileSync(ROOT + '/apk-build/assets/splash.html', 'utf8');
-check('splash: audio versioned v=m4', /splash\.mp3\?v=m4/.test(splashHtml));
+check('splash: audio versioned v=e1', /splash\.mp3\?v=e1/.test(splashHtml));
+check('splash: English UI', /<html lang="en">/.test(splashHtml) && /PREDIXO/.test(splashHtml));
 check('splash: stops audio before nav', /splashAudio\.pause\(\)/.test(splashHtml));
 
 // 13. Only the 18 male audio files may be bundled (no old female files)
 const bundledAudio = fs.readdirSync(ROOT + '/apk-build/assets/audio').filter(f => /\.mp3$/i.test(f));
 check('audio: only 18 male files bundled', bundledAudio.length === 18, String(bundledAudio.length));
+
+// 14. SkyPaths-style floating icon: finger drag moves it and snaps to an edge
+const fi = dw.document.getElementById('gl_icon');
+if (fi) {
+  const mev = (type, x, y) => new dw.MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+  const before = fi.style.left;
+  fi.dispatchEvent(mev('pointerdown', 100, 200));
+  fi.dispatchEvent(mev('pointermove', 260, 200));
+  const during = fi.style.left;
+  fi.dispatchEvent(mev('pointerup', 260, 200));
+  const after = parseInt(fi.style.left, 10);
+  check('icon: drag moves under finger', during !== before && parseInt(during, 10) > parseInt(before, 10),
+    before + ' -> ' + during);
+  check('icon: snaps to nearest edge', after === 10 || after === (dw.innerWidth - 68), String(after));
+  // clean tap (no movement) opens the card, with NO audio
+  const audBefore = dw.__audios.length;
+  fi.dispatchEvent(mev('pointerdown', 260, 200));
+  fi.dispatchEvent(mev('pointerup', 260, 200));
+  check('icon: tap opens popup', !!dw.document.getElementById('gl_icon_pop'));
+  check('icon: tap plays no audio', dw.__audios.length === audBefore, JSON.stringify(dw.__audios.slice(audBefore)));
+} else {
+  check('icon: drag moves + snaps to edge', false, 'no icon');
+  check('icon: tap opens popup', false, 'no icon');
+  check('icon: tap plays no audio', false, 'no icon');
+}
+
+// 15. English UI text everywhere
+check('popup: English copy', code.indexOf('Create an account with a fresh number') > -1);
+check('proof: English copy', code.indexOf('deposited ') > -1 && code.indexOf('and won ') > -1);
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
