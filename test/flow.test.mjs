@@ -69,6 +69,8 @@ check('register: number saved +91 India', nums.some(n => n === '+919876543210'),
 w = make('https://gbgm.live/home', '<!doctype html><html><head></head><body class="da-account"><div class="pbal"><div class="amt num"><small>Rs</small><span id="balNum">0<span class="da-dec">.00</span></span></div></div></body></html>');
 await wait(900);
 check('home: MP3 audio triggered', w.__audios.some(s => /ctl\/audio/.test(s)), JSON.stringify(w.__audios));
+// home page must NOT show the wingo overlay bar
+check('home: NO overlay bar (only on Win Go)', !w.document.getElementById('gl_bar'));
 
 // 4. WIN GO detection via #lotS + balance from #balNum, DEMO phase
 w = make('https://gbgm.live/index.html#lotS',

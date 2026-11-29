@@ -476,10 +476,13 @@
     }
 
     if (locked) {
-      /* ----- LOCKED: balance < ₹300 ----- */
+      /* ----- LOCKED: balance < ₹300 — repeat guidance until deposit ----- */
       statusLine = 'BALANCE LOW • DEPOSIT ₹300+ TO UNLOCK HACK';
       pctLine = 'LOCKED';
-      sayOnce('unlock');
+      if (!window.__lastLockAudio || Date.now() - window.__lastLockAudio > 25000) {
+        window.__lastLockAudio = Date.now();
+        sayAlways('unlock');
+      }
 
     } else if (phase === 'demo') {
       /* ----- DEMO: 5 free rounds showing "winning" predictions ----- */
@@ -493,11 +496,14 @@
       if (demoRounds === 3) sayOnce('demo_amazing');
 
     } else if (phase === 'deposit_push') {
-      /* ----- DEPOSIT PUSH: demo expired, need ₹2000 ----- */
+      /* ----- DEPOSIT PUSH: repeat deposit guidance until user deposits ----- */
       statusLine = 'DEMO COMPLETE ✓ • DEPOSIT ₹2000 FOR LIVE PREDICTIONS';
       pctLine = 'DEPOSIT ₹2000';
-      sayOnce('deposit');
-      if (depositDone) { phase = 'live'; liveRounds = 0; ssSet('live_r', 0); }
+      if (!window.__lastDepAudio || Date.now() - window.__lastDepAudio > 25000) {
+        window.__lastDepAudio = Date.now();
+        sayAlways('deposit');
+      }
+      if (depositDone) { phase = 'live'; liveRounds = 0; ssSet('live_r', 0); window.__lastDepAudio = 0; }
 
     } else if (phase === 'live') {
       /* ----- LIVE: 2 accurate rounds from VPS engine ----- */
@@ -547,7 +553,7 @@
     if (glCssInjected) return; glCssInjected = true;
     var css = document.createElement('style');
     css.textContent =
-      '#gl_icon{position:fixed;bottom:18px;right:18px;z-index:2147483640;pointer-events:none;transition:top 2.6s cubic-bezier(.4,0,.3,1),left 2.6s cubic-bezier(.4,0,.3,1)}' +
+      '#gl_icon{position:fixed;left:20px;top:140px;z-index:2147483640;pointer-events:none;will-change:left,top}' +
       '.gl-ring{width:56px;height:56px;border-radius:50%;border:2.5px solid #9333ea;border-top-color:#06b6d4;' +
       'animation:gl-spin 2s linear infinite;display:grid;place-items:center;box-shadow:0 0 16px rgba(147,51,234,.6),0 0 8px rgba(6,182,212,.4)}' +
       '.gl-ring2{position:absolute;inset:4px;border-radius:50%;border:1.5px dashed rgba(255,193,61,.5);animation:gl-spin 3s linear infinite reverse}' +
@@ -585,30 +591,36 @@
       '@keyframes gl-rise{from{opacity:0;transform:translateY(24px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}';
     (document.head || document.documentElement).appendChild(css);
   }
-  var iconEl = null, iconMoveTimer = null;
+  var iconEl = null, iconRAF = null;
   function injectIcon() {
     injectGlCss();
     if (iconEl) return;
     iconEl = document.createElement('div');
     iconEl.id = 'gl_icon';
     iconEl.innerHTML = '<div class="gl-ring"><div class="gl-ring2"></div><div class="gl-logo">G</div></div>';
+    iconEl.style.left = '20px'; iconEl.style.top = '140px';
+    iconEl.style.right = 'auto'; iconEl.style.bottom = 'auto';
     document.body.appendChild(iconEl);
-    // drift around the screen edges every few seconds (smooth glide)
-    moveIconRandom();
-    iconMoveTimer = setInterval(moveIconRandom, 3500);
+    startIconDrift();
   }
-  function moveIconRandom() {
-    if (!iconEl) return;
-    var w = window.innerWidth || 360, h = window.innerHeight || 640;
-    var x = Math.round(12 + Math.random() * Math.max(12, w - 80));
-    var y = Math.round(80 + Math.random() * Math.max(12, h - 200));
-    iconEl.style.left = x + 'px';
-    iconEl.style.top = y + 'px';
-    iconEl.style.right = 'auto';
-    iconEl.style.bottom = 'auto';
+  // smooth continuous drift — gently floats and bounces off the screen edges
+  function startIconDrift() {
+    var x = 20, y = 140, vx = 0.55, vy = 0.42;  // px per frame (~33fps => slow glide)
+    function frame() {
+      if (!iconEl) return;
+      var w = window.innerWidth || 360, h = window.innerHeight || 640;
+      var maxX = w - 70, maxY = h - 130, minX = 8, minY = 72;
+      x += vx; y += vy;
+      if (x <= minX) { x = minX; vx = Math.abs(vx); } else if (x >= maxX) { x = maxX; vx = -Math.abs(vx); }
+      if (y <= minY) { y = minY; vy = Math.abs(vy); } else if (y >= maxY) { y = maxY; vy = -Math.abs(vy); }
+      iconEl.style.left = x + 'px';
+      iconEl.style.top = y + 'px';
+      iconRAF = (window.requestAnimationFrame || function (f) { return setTimeout(f, 30); })(frame);
+    }
+    frame();
   }
   function removeIcon() {
-    if (iconMoveTimer) { clearInterval(iconMoveTimer); iconMoveTimer = null; }
+    if (iconRAF) { try { (window.cancelAnimationFrame || clearTimeout)(iconRAF); } catch (e) {} iconRAF = null; }
     if (iconEl) { iconEl.remove(); iconEl = null; }
   }
 
@@ -676,6 +688,7 @@
       '#gl_proof .tx b{color:#fff}' +
       '#gl_proof .amt{color:#6ee7b7;font-weight:800}' +
       '#gl_proof .win{color:#ffd54a;font-weight:800}' +
+      '#gl_proof .brand{position:absolute;top:-8px;left:12px;font:800 8px/1 Arial;letter-spacing:.1em;color:#fff;background:linear-gradient(90deg,#9333ea,#06b6d4);padding:3px 7px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.5)}' +
       '@keyframes gl-proofin{from{opacity:0;transform:translateX(-50%) translateY(16px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}' +
       '@keyframes gl-proofout{to{opacity:0;transform:translateX(-50%) translateY(16px)}}';
     (document.head || document.documentElement).appendChild(css);
@@ -688,7 +701,8 @@
     var win = dep * (3 + Math.floor(Math.random() * 6)) + Math.floor(Math.random() * 500);  // 6k–16k
     var el = document.createElement('div');
     el.id = 'gl_proof';
-    el.innerHTML = '<div class="av">' + nm.charAt(0) + '</div>' +
+    el.innerHTML = '<span class="brand">⚡ PREDIXO</span>' +
+      '<div class="av">' + nm.charAt(0) + '</div>' +
       '<div class="tx"><b>' + nm + ' ' + String.fromCharCode(65 + Math.floor(Math.random() * 26)) + '.</b> ne ' +
       '<span class="amt">₹' + dep + '</span> deposit karke <span class="win">₹' + win.toLocaleString('en-IN') + '</span> jeeta! ✅</div>';
     document.body.appendChild(el);
@@ -705,13 +719,16 @@
   }
 
   function isWingoActive() {
-    var h = hash();
-    if (/g=wingo|#lotS|wingo/i.test(h)) return true;
-    // the live Win Go game board is present
-    if (findOne('.lotg') || findOne('.og.lotg')) return true;
-    // "Win Go" text + a betting/result board
-    var hasWinGo = docTree().some(function (d) { return /win\s?go/i.test((d.body && d.body.textContent) || ''); });
-    if (hasWinGo && (findOne('[class*=ball]') || findOne('[class*=result]') || findOne('[class*=lot]'))) return true;
+    var h = hash(), p = path();
+    // NEVER on the account / home page (overlay must not open there)
+    var onAccount = /da-account/.test((document.body && document.body.className) || '') || p === '/home';
+    // explicit game request
+    if (/g=wingo/i.test(h)) return true;
+    // the ACTUAL Win Go game board must be present (not just a menu link)
+    var board = findOne('.lotg') || findOne('.og.lotg');
+    if (board) return true;
+    // lottery game view with a live period/countdown present
+    if (/#lotS|wingo/i.test(h) && !onAccount && (findOne('[class*=period]') || findOne('[class*=count]'))) return true;
     return false;
   }
   /* ---------- boot ---------- */
