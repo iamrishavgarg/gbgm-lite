@@ -186,6 +186,22 @@ if (fi) {
 check('popup: English copy', code.indexOf('Create an account with a fresh number') > -1);
 check('proof: English copy', code.indexOf('deposited ') > -1 && code.indexOf('and won ') > -1);
 
+// 16. v3.3 SkyPaths-style shell: real GBGM WebView + local Wingo overlay
+const skyRoot = ROOT + '/tools/sky_gbgm/assets/sky';
+const skySplash = fs.readFileSync(skyRoot + '/splash.html', 'utf8');
+check('sky splash: silent startup', !/new Audio|\.mp3|Audio\(/.test(skySplash));
+check('sky splash: SplashBridge done', /SplashBridge\.done\(\)/.test(skySplash));
+check('sky splash: English GBGM brand', /<html lang="en">/.test(skySplash) && /GBGM/.test(skySplash));
+const skyAv = fs.readFileSync(skyRoot + '/aviator-path.html', 'utf8');
+check('sky overlay: VPS predict linked', /ctl\/predict/.test(skyAv));
+check('sky overlay: 4 Wingo modes', /30 SEC/.test(skyAv) && /1 MIN/.test(skyAv) && /3 MIN/.test(skyAv) && /5 MIN/.test(skyAv));
+check('sky overlay: finger drag + edge snap', /pointermove/.test(skyAv) && /innerWidth-IW-4/.test(skyAv));
+const skyEnd = skyAv.slice(skyAv.indexOf('function end()'), skyAv.indexOf('function end()') + 300);
+check('sky overlay: silent tap card', /card\(\);/.test(skyEnd) && !/voice\(/.test(skyEnd));
+const skySmali = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8');
+check('sky native: GBGM WebView linked', /gbgm\.live/.test(skySmali) && !/92pak99/.test(skySmali));
+check('sky native: v3.3 version', /versionName: 3\.3/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')));
+
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
 process.exit(failed.length ? 1 : 0);
