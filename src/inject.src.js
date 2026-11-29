@@ -94,7 +94,7 @@
     if (!p) { _onDone(); return; }
     _busy = true;
     try {
-      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3?v=e1';  // v=e1 = ENGLISH male set (India)
+      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3?v=h2';  // v=h2 = HINDI male set (same as before)
       try { p.currentTime = 0; } catch (e3) {}
       var pr = p.play();
       if (pr && typeof pr.then === 'function') pr.then(null, function () { _onDone(); });

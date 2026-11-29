@@ -40,7 +40,7 @@ async def gen_one(name, text):
     for attempt in range(4):
         try:
             comm = edge_tts.Communicate(text, VOICE, rate=RATE, pitch=PITCH)
-            await comm.save(path)
+            await asyncio.wait_for(comm.save(path), timeout=25)
             if os.path.getsize(path) > 500:
                 print(f"  {name}.mp3  ({os.path.getsize(path):,} bytes)")
                 return True

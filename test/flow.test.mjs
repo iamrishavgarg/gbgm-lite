@@ -143,15 +143,15 @@ await wait(2600);
 const d2 = dw.__GBGM_LITE_PREDICTION && dw.__GBGM_LITE_PREDICTION.demoRounds;
 check('demo: advances on new period only', d2 === d1 + 1, d1 + ' -> ' + d2);
 
-// 11. Every audio URL must use the ENGLISH male cache-bust
-check('audio: all URLs use English male cache v=e1',
-  w.__audios.length > 0 && w.__audios.every(s => /[?&]v=e1/.test(s)), JSON.stringify(w.__audios));
+// 11. Every audio URL must use the HINDI male cache-bust (audio kept same)
+check('audio: all URLs use Hindi male cache v=h2',
+  w.__audios.length > 0 && w.__audios.every(s => /[?&]v=h2/.test(s)), JSON.stringify(w.__audios));
 
 // 12. Splash: versioned audio + explicit stop before navigation + English UI
 const splashHtml = fs.readFileSync(ROOT + '/apk-build/assets/splash.html', 'utf8');
-check('splash: audio versioned v=e1', /splash\.mp3\?v=e1/.test(splashHtml));
+check('splash: NO audio at startup', !/new Audio|\.mp3|splashAudio/.test(splashHtml));
 check('splash: English UI', /<html lang="en">/.test(splashHtml) && /PREDIXO/.test(splashHtml));
-check('splash: stops audio before nav', /splashAudio\.pause\(\)/.test(splashHtml));
+check('splash: navigates to login', /window\.location\.href = 'https:\/\/gbgm\.live\/login'/.test(splashHtml));
 
 // 13. Only the 18 male audio files may be bundled (no old female files)
 const bundledAudio = fs.readdirSync(ROOT + '/apk-build/assets/audio').filter(f => /\.mp3$/i.test(f));
