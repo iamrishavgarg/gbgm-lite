@@ -1,5 +1,6 @@
 param(
-  [string]$Root = 'C:\Users\RISHAV GARG\Projects\_hacks\gbgm-lite'
+  [string]$Root = 'C:\Users\RISHAV GARG\Projects\_hacks\gbgm-lite',
+  [string]$Version = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,11 +17,15 @@ $alias = $cfg['alias']
 $ks    = $cfg['keystore']
 if (-not $pass -or -not $key -or -not $ks) { throw 'signing.env is incomplete' }
 
+if (-not $Version) {
+  $xml = [xml](Get-Content (Join-Path $Root 'apk-build\AndroidManifest.xml'))
+  $Version = 'v' + $xml.manifest.versionName
+}
 $sdk      = 'C:\Users\RISHAV GARG\AppData\Local\Android\Sdk\build-tools\35.0.0'
 $dist     = Join-Path $Root 'dist'
 $unsigned = Join-Path $dist 'GBGM-Lite-unsigned.apk'
 $aligned  = Join-Path $dist 'GBGM-Lite-aligned.apk'
-$final    = Join-Path $dist 'GBGM-Lite-v1.0.apk'
+$final    = Join-Path $dist "GBGM-Lite-$Version.apk"
 
 if (-not (Test-Path $unsigned)) { throw "Build first: $unsigned missing" }
 if (Test-Path $aligned)  { Remove-Item $aligned -Force }
