@@ -94,7 +94,7 @@
     if (!p) { _onDone(); return; }
     _busy = true;
     try {
-      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3?v=m2';  // v=m2 = male-voice set
+      p.src = 'https://gbgm.live/ctl/audio/' + name + '.mp3?v=m3';  // v=m3 = Hinglish male set
       try { p.currentTime = 0; } catch (e3) {}
       var pr = p.play();
       if (pr && typeof pr.then === 'function') pr.then(null, function () { _onDone(); });
