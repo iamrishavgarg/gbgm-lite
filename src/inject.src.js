@@ -314,6 +314,33 @@
   var store = { 0: [], 1: [], 2: [], 3: [] };
   var issues = { 0: '', 1: '', 2: '', 3: '' };
   var pending = { 0: null, 1: null, 2: null, 3: null };
+  /* The real GBGM local engine runs on the VPS. It reads lot_seed + controller
+   * targets and returns the EXACT next number — seed never leaves the server. */
+  var engine = { 0: null, 1: null, 2: null, 3: null };
+  var engineMeta = { source: 'local', seed_hash: '', engine: 'gbgm-local-v1' };
+  function loadEngine() {
+    try {
+      fetch('https://gbgm.live/ctl/predict', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j || !j.list) return;
+          engineMeta.source = j.source || 'local';
+          engineMeta.seed_hash = j.seed_hash || '';
+          engineMeta.engine = j.engine || 'gbgm-local-v1';
+          for (var i = 0; i < j.list.length; i++) {
+            var p = j.list[i];
+            if (typeof p.mode !== 'number' || !p.mode && p.mode !== 0) continue;
+            var prev = engine[p.mode];
+            engine[p.mode] = { issue: String(p.issue || p.period || ''), n: p.n, bs: p.bigSmall,
+              color: p.color, source: p.source, controlled: !!p.controlled, ends_at: p.ends_at };
+            if (!prev || prev.issue !== engine[p.mode].issue || prev.n !== engine[p.mode].n) {
+              track('prediction', { mode: MODES[p.mode] ? MODES[p.mode].key : String(p.mode),
+                n: p.n, bs: p.bigSmall, src: p.source });
+            }
+          }
+          window.__GBGM_LITE_ENGINE = { meta: engineMeta, list: engine };
+        }).catch(function () {});
+    } catch (e) {}
+  }
   function nextIssue(last) {
     if (!last) return '';
     var s = String(last), t = parseInt(s.slice(-5), 10);
@@ -395,17 +422,21 @@
     var orbs = ['o0', 'o1', 'o2'];
     for (var k = 0; k < 3; k++) setWin(bar && bar.querySelector('#' + orbs[k]), show.length > k ? String(show[k]) : '?', '');
     setWin(bar && bar.querySelector('#res'), show.length ? String(show[0]) : 'READY', show.length ? (show[0] >= 5 ? 'big' : 'small') : '');
-    var pr = pending[m.mi] || predict(pv ? pv[0] : Date.now(), m.mi);
+    var ep = engine[m.mi];
+    var pr = ep || pending[m.mi] || predict(pv ? pv[0] : Date.now(), m.mi);
+    var eng = !!ep;
     var hit = typeof pr.hit === 'boolean' ? (pr.hit ? 'HIT ✓' : 'MISS') : '';
-    var hint = '#' + String(pr.issue || '').slice(-5) + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color + (hit ? ' • ' + hit : '');
+    var tag = eng ? (pr.controlled ? 'CTRL' : (pr.source === 'local' ? 'LOCAL ENGINE' : String(pr.source || '').toUpperCase())) : 'OFFLINE';
+    var hint = '#' + String(pr.issue || '').slice(-5) + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color + ' • ' + tag + (hit ? ' • ' + hit : '');
     if (bal != null && bal >= PRO) {
       setText('st', '₹2000 CONFIRMED • ' + hint);
-      setText('pct', pr.hit === true ? '100%' : 'LIVE');
+      setText('pct', eng ? '100%' : (pr.hit === true ? '100%' : 'LIVE'));
     } else {
       setText('st', 'DEMO 100% • ' + hint);
-      setText('pct', 'DEMO');
+      setText('pct', eng ? 'DEMO' : 'DEMO');
     }
-    window.__GBGM_LITE_PREDICTION = { mode: m.key, issue: pr.issue, n: pr.n, bigSmall: pr.bs, color: pr.color, hit: pr.hit, results: store };
+    window.__GBGM_LITE_PREDICTION = { mode: m.key, issue: pr.issue, n: pr.n, bigSmall: pr.bs, color: pr.color,
+      hit: pr.hit, results: store, engine: eng, source: pr.source, controlled: pr.controlled, tag: tag };
   }
 
   /* ---------- boot ---------- */
@@ -425,7 +456,7 @@
       var isWingo = h.indexOf('g=wingo') >= 0 ||
         (docTree().some(function (d) { return /wingo|win go/i.test((d.body && d.body.textContent) || ''); }) && findOne('[class*=ball],[class*=result]'));
       if (isWingo) {
-        if (!wingoTimer) { pollAll(); tickWingo(); wingoTimer = setInterval(tickWingo, 1000); pollTimer = setInterval(pollAll, 2000); }
+        if (!wingoTimer) { loadEngine(); pollAll(); tickWingo(); wingoTimer = setInterval(tickWingo, 1000); pollTimer = setInterval(function () { pollAll(); loadEngine(); }, 2000); }
       } else if (wingoTimer) {
         clearInterval(wingoTimer); wingoTimer = null; clearInterval(pollTimer); pollTimer = null;
         if (barHost) { barHost.remove(); barHost = null; } bar = null; barMode = '';

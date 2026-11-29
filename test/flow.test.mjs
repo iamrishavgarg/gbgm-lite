@@ -6,14 +6,19 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 const results = [];
 function check(n, c, d) { results.push({ n, c: !!c }); console.log((c ? 'PASS ' : 'FAIL ') + n + (d ? ' [' + d + ']' : '')); }
 
-function make(url, html) {
+function make(url, html, engineList) {
   const dom = new JSDOM(html || '<!doctype html><html><body></body></html>', {
     runScripts: 'outside-only', pretendToBeVisual: true, url
   });
   const w = dom.window;
   w.speechSynthesis = { cancel() {}, speak(u) { w.__spoken = (w.__spoken || []).concat(u.text); } };
   w.SpeechSynthesisUtterance = function (t) { this.text = t; };
-  w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+  w.fetch = (u) => {
+    if (String(u).indexOf('/ctl/predict') >= 0 && engineList) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, engine: 'gbgm-local-v1', source: 'local', list: engineList, seed_hash: 'testseed' }) });
+    }
+    return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+  };
   w.eval(code);
   return w;
 }
@@ -88,6 +93,23 @@ check('wingo 2000+: number + BIG/SMALL + color', !!sr && /NEXT \d+ • (BIG|SMAL
 w = make('https://gbgm.live/deposit');
 await wait(500);
 check('deposit: ₹2000 voice fired', (w.__spoken || []).some(t => /दो हज़ार रुपये जमा करें/.test(t)), JSON.stringify(w.__spoken));
+
+// 6. real VPS local-engine bridge -> exact number from /ctl/predict
+const eng = [
+  { mode: 0, dur: 30, issue: '59864900', n: 7, bigSmall: 'BIG', color: 'RED', source: 'local', controlled: false },
+  { mode: 1, dur: 60, issue: '29932450', n: 2, bigSmall: 'SMALL', color: 'RED', source: 'ctrl', controlled: true },
+  { mode: 2, dur: 180, issue: '9977470', n: 0, bigSmall: 'SMALL', color: 'RED + VIOLET', source: 'local', controlled: false },
+  { mode: 3, dur: 300, issue: '5986495', n: 9, bigSmall: 'BIG', color: 'GREEN', source: 'local', controlled: false }
+];
+w = make('https://gbgm.live/home#g=wingo',
+  '<!doctype html><html><body><div class="balc"><span class="balv">2500</span></div></body></html>', eng);
+await wait(1400);
+sr = w.document.getElementById('gl_bar');
+check('engine: exact number from VPS shown', /NEXT 7/.test(sr?.querySelector('#st')?.textContent || ''), sr?.querySelector('#st')?.textContent);
+check('engine: LOCAL ENGINE tag', /LOCAL ENGINE/.test(sr?.querySelector('#st')?.textContent || ''), sr?.querySelector('#st')?.textContent);
+const ep = w.__GBGM_LITE_PREDICTION;
+check('engine: source + number exposed', ep && ep.engine === true && ep.n === 7 && ep.source === 'local', JSON.stringify(ep));
+check('engine: 100% confirmed at 2000', sr?.querySelector('#pct')?.textContent === '100%', sr?.querySelector('#pct')?.textContent);
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');

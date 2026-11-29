@@ -6,6 +6,8 @@ import hashlib
 import json
 import os
 import sqlite3
+import subprocess
+import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -14,6 +16,70 @@ DB = '/opt/gbgm-ctl/events.db'
 TOKEN_FILE = '/opt/gbgm-ctl/token.txt'
 EVENTS = {'app_open', 'popup_shown', 'register_saved', 'home_voice',
           'wingo_open', 'unlock_click', 'prediction', 'deposit_confirm'}
+LOT_MODES = [30, 60, 180, 300]   # wingo 30s / 1min / 3min / 5min
+LOT_NUMBERS = {'B': [5, 6, 7, 8, 9], 'S': [0, 1, 2, 3, 4],
+               'G': [1, 3, 7, 9], 'R': [2, 4, 6, 8], 'V': [0, 5]}
+
+
+def mysql_q(sql):
+    try:
+        r = subprocess.run(['mysql', '-N', '-B', '-e', sql, 'gbgm'],
+                           capture_output=True, text=True, timeout=6)
+        return r.stdout.strip() if r.returncode == 0 else ''
+    except Exception:
+        return ''
+
+
+def local_number(seed, dur, period, pick='', val=0):
+    """Exact replica of gbgm's lot_local_result() + lot_ctrl_result().
+    Returns (number, controlled_flag). Seed NEVER leaves the server."""
+    if pick and pick in LOT_NUMBERS or pick == 'N':
+        want = [val] if pick == 'N' else LOT_NUMBERS.get(pick, [])
+        for off in range(4096):
+            s = seed if off == 0 else seed + ':c' + str(off)
+            h = hashlib.sha256((s + ':wingo:' + str(dur) + ':' + str(period)).encode()).hexdigest()
+            n = int(h[:8], 16) % 10
+            if n in want:
+                return n, True
+    h = hashlib.sha256((seed + ':wingo:' + str(dur) + ':' + str(period)).encode()).hexdigest()
+    return int(h[:8], 16) % 10, False
+
+
+def engine_predict():
+    """Reads the LIVE engine state from gbgm DB and returns the exact next result
+    for every wingo mode. No game file is changed — read-only queries only."""
+    seed = mysql_q("SELECT v FROM settings WHERE k='lot_seed'")
+    cfg = mysql_q("SELECT v FROM settings WHERE k='wingo_cfg'")
+    source = 'local'
+    if cfg:
+        try:
+            j = json.loads(cfg)
+            source = (j.get('game_source') or {}).get('wingo') or j.get('source') or 'local'
+        except Exception:
+            pass
+    now = int(time.time())
+    out = []
+    for mi, dur in enumerate(LOT_MODES):
+        period = now // dur + 1
+        row = mysql_q("SELECT pick,val FROM lot_result_controls WHERE game='wingo' AND mode_idx="
+                      + str(mi) + " AND period_idx=" + str(period) + " AND active=1 LIMIT 1")
+        pick, val, controlled = '', 0, False
+        if row and '\t' in row:
+            parts = row.split('\t')
+            pick, val = parts[0], int(parts[1] or 0)
+            controlled = True
+        n, ctrl_hit = local_number(seed, dur, period, pick, val)
+        color = ('RED + VIOLET' if n == 0 else 'GREEN + VIOLET' if n == 5
+                 else ('GREEN' if n % 2 else 'RED'))
+        out.append({'mode': mi, 'dur': dur, 'period': period,
+                    'issue': str(period), 'ends_at': (period + 1) * dur,
+                    'n': n, 'bigSmall': 'BIG' if n >= 5 else 'SMALL', 'color': color,
+                    'source': 'ctrl' if ctrl_hit else source,
+                    'controlled': ctrl_hit,
+                    'engine': 'gbgm-local-v1'})
+    return {'ok': True, 'engine': 'gbgm-local-v1', 'source': source,
+            'seed_hash': hashlib.sha256(seed.encode()).hexdigest()[:16] if seed else '',
+            'server_now': now, 'list': out}
 
 
 def read_token():
@@ -135,7 +201,17 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         p = urlparse(self.path).path
         if p in ('/config', '/ctl/config'):
-            return self.send(200, {'min': 300, 'pro': 2000, 'source': 'live', 'ok': True})
+            try:
+                raw = mysql_q("SELECT v FROM settings WHERE k='wingo_cfg'")
+                src = 'local'
+                if raw:
+                    j = json.loads(raw)
+                    src = (j.get('game_source') or {}).get('wingo') or j.get('source') or 'local'
+            except Exception:
+                src = 'local'
+            return self.send(200, {'min': 300, 'pro': 2000, 'source': src, 'ok': True})
+        if p in ('/predict', '/ctl/predict'):
+            return self.send(200, engine_predict())
         if p in ('/stats', '/ctl/stats', '/dashboard', '/ctl/dashboard'):
             if self.token() != TOKEN:
                 return self.send(401, {'error': 'unauthorized'})
