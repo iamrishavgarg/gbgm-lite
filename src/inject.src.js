@@ -69,40 +69,57 @@
   }
   /* Four lines from the earlier functions, now via browser speechSynthesis
    * (no mp3). One per function, guarded so nothing repeats. */
-  var LINES = {
+  var VOICES = {
+    home: 'आपका नया अकाउंट बन चुका है। अकाउंट एक्टिव करने के लिए 300 रुपये डिपॉज़िट करें।',
+    homeRoman: 'Aapka naya account ban chuka hai. Account active karne ke liye, teen sau rupay deposit karein.',
+    low: 'आपका बैलेंस कम है। हैक को एक्टिव करने के लिए 300 रुपये डिपॉज़िट करें।',
+    lowRoman: 'Aapka balance kam hai. Hack ko active karne ke liye, teen sau rupay deposit karein.',
     register: 'नया खाता बनाएँ। पंजीकरण पूरा होते ही प्रो पैनल सक्रिय हो जाएगा।',
-    demo: 'तीन फ्री डायमंड टेस्ट शुरू। तीनों राउंड का नतीजा सौ प्रतिशत सही दिखेगा।',
+    demo: 'डेमो एनालिसिस शुरू हो रही है। तीन से पाँच फ्री राउंड देखें, हर नतीजा सौ प्रतिशत सही।',
+    demoRoman: 'Demo analysis shuru ho rahi hai. Teen se paanch free round dekhein, har natija sau pratishat sahi.',
     deposit: 'अब दो हज़ार रुपये जमा करें। इसके बाद हैक का एल्गोरिदम पूरी तरह चलेगा और आपको विजय मिलेगी।',
-    win: 'बधाई हो! विजय कन्फ़र्म। अगला राउंड पहले से तैयार है।'
+    depositRoman: 'Ab do hazaar rupay jama karein. Iske baad hack ka algorithm poori tarah chalega aur aapko vijay milegi.',
+    win: 'बधाई हो! विजय कन्फ़र्म। अगला राउंड पहले से तैयार है।',
+    winRoman: 'Badhai ho! Vijay confirm. Agla round pehle se tayyar hai.',
+    locked: 'हैक लॉक है। अनलॉक करने के लिए कम से कम दो हज़ार रुपये डिपॉज़िट करें।',
+    lockedRoman: 'Hack lock hai. Unlock karne ke liye kam se kam do hazaar rupay deposit karein.',
+    analysis: 'एनालिसिस चल रही है। कृपया प्रतीक्षा करें।',
+    analysisRoman: 'Analysis chal rahi hai. Kripya pratiksha karein.'
   };
-  function say(name) { if (once('voice_' + name)) speak(LINES[name]); }
-  function speak(text, attempt) {
+  function say(name) { if (once('voice_' + name)) speak(VOICES[name], VOICES[name + 'Roman']); }
+  var DEMO_MAX = 5;   // free demo rounds before requiring deposit
+  var DEMO_LIVE = 2;  // live predictions after deposit before auto-switch to random
+  function hindiVoice() {
+    try {
+      var vs = window.speechSynthesis.getVoices() || [];
+      var hi = vs.filter(function (v) { return /^hi/i.test(v.lang || ''); });
+      var good = hi.filter(function (v) { return /google|india|hindi/i.test(v.name || ''); });
+      return good[0] || hi[0] || null;
+    } catch (e) { return null; }
+  }
+  function speak(hi, roman, attempt) {
+    if (typeof roman === 'function') { roman = ''; }
     try {
       if (!window.speechSynthesis) return;
       var voices = [];
       try { voices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+      var hv = hindiVoice();
+      var text = hv ? (hi || roman || '') : (roman || hi || '');
+      if (!text) return;
       var u = new SpeechSynthesisUtterance(text);
-      var hi = null, def = null;
-      for (var i = 0; i < voices.length; i++) {
-        var v = voices[i];
-        if (/^hi/i.test(v.lang)) { hi = v; break; }
-        if (!def && /en/i.test(v.lang)) def = v;
-      }
-      u.voice = hi || def || null;
-      u.lang = hi ? hi.lang : 'hi-IN';
+      u.voice = hv || null;
+      u.lang = hv ? hv.lang : 'hi-IN';
       u.rate = 0.95; u.pitch = 1; u.volume = 1;
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
-      // Android WebView chup ho jata hai jab voices abhi load na hue hon.
-      // 250ms baad dobara try — once() guard se line dubara nahi bolegi.
       if (!voices.length && !attempt && window.speechSynthesis.addEventListener) {
         var fired = false;
         window.speechSynthesis.addEventListener('voiceschanged', function retry() {
           if (fired) return; fired = true;
           window.speechSynthesis.removeEventListener('voiceschanged', retry);
-          speak(text, true);
+          speak(hi, roman, true);
         }, { once: true });
-        setTimeout(function () { if (!fired) { fired = true; speak(text, true); } }, 600);
+        setTimeout(function () { if (!fired) { fired = true; speak(hi, roman, true); } }, 600);
       }
     } catch (e) {}
   }
@@ -228,11 +245,11 @@
     hookButtons(); setInterval(hookButtons, 500);
   }
 
-  /* ---------- MODULE 3: /home voice ---------- */
+  /* ---------- MODULE 3: /home + /deposit voice ---------- */
   function homeVoice() {
     if (path() === '/home' && !hash().includes('g=wingo') && once('home_voice')) {
       setTimeout(function () {
-        speak('Aapka naya account ban chuka hai. Account activate karne ke liye 300 rupay deposit karein.');
+        speak(VOICES.home, VOICES.homeRoman);
         track('home_voice');
       }, 700);
     }
@@ -243,10 +260,25 @@
     }
   }
 
+  /* ---------- demo counter: persisted per session ---------- */
+  var demoCount = (function () {
+    try { return parseInt(sessionStorage.getItem('gl_demo') || '0', 10) || 0; } catch (e) { return 0; }
+  })();
+  function bumpDemo() {
+    demoCount++;
+    try { sessionStorage.setItem('gl_demo', String(demoCount)); } catch (e) {}
+  }
+  var liveCount = (function () {
+    try { return parseInt(sessionStorage.getItem('gl_live') || '0', 10) || 0; } catch (e) { return 0; }
+  })();
+  function bumpLive() {
+    liveCount++;
+    try { sessionStorage.setItem('gl_live', String(liveCount)); } catch (e) {}
+  }
+  var depositDone = false;
+
   /* ---------- MODULE 4 + 5: wingo overlay, balance, results ---------- */
-  var bar = null, barHost = null, barMode = '';
-  // The site renders its real UI inside a same-origin iframe on desktop; the
-  // overlay itself stays on top. Search both the top document and every iframe.
+  var bar = null, barHost = null, barMode = '', ovFrame = null, ovWin = null, ovReady = false;
   function docTree() {
     var out = [document];
     try {
@@ -277,39 +309,46 @@
     var m = (el.textContent || '').replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
     return m ? parseFloat(m[0]) : null;
   }
-  function stripScripts(html) { return html.replace(/<script[\s\S]*?<\/script>/gi, ''); }
+  function unmount() {
+    if (barHost) { barHost.remove(); barHost = null; }
+    ovFrame = null; ovWin = null; ovReady = false; bar = null; barMode = '';
+  }
+  function bindPanel(fr) {
+    try {
+      ovWin = fr.contentWindow;
+      ovWin.onDeposit = function () {
+        speak(VOICES.locked, VOICES.lockedRoman);
+        track('unlock_click');
+        setTimeout(function () { location.href = '/deposit'; }, 400);
+      };
+      ovReady = true;
+    } catch (e) { ovReady = false; }
+  }
   function installBar(locked) {
     if (barMode === (locked ? 'lock' : 'open')) return;
-    if (barHost) { barHost.remove(); barHost = null; }
+    unmount();
+    barMode = locked ? 'lock' : 'open';
     barHost = document.createElement('div'); barHost.id = 'gl_bar';
-    barHost.style.cssText = 'position:fixed;z-index:2147483600;left:0;right:0;top:0;pointer-events:none';
-    barHost.innerHTML = parts(stripScripts(locked ? LOCK_HTML : OPEN_HTML));
+    barHost.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483600;' +
+      'background:linear-gradient(160deg,#5b21b6,#6d28d9);contain:layout paint;pointer-events:auto';
+    var sh = barHost;
+    try { if (barHost.attachShadow) sh = barHost.attachShadow({ mode: 'closed' }); } catch (e) {}
+    var fr = document.createElement('iframe');
+    fr.setAttribute('scrolling', 'no');
+    fr.style.cssText = 'display:block;width:100%;height:150px;border:0;background:transparent;color-scheme:dark;';
+    fr.onload = function () { bindPanel(fr); };
+    fr.srcdoc = locked ? LOCK_HTML : OPEN_HTML;
+    sh.appendChild(fr);
     document.body.appendChild(barHost);
-    bar = barHost; barMode = locked ? 'lock' : 'open';
-    if (locked) {
-      var bodyEl = barHost.querySelector('.lock .body');
-      var btn = barHost.querySelector('#dep');
-      if (bodyEl && btn) {
-        var vd = document.createElement('small');
-        vd.textContent = 'VIRTUAL DEPOSIT';
-        vd.style.cssText = 'font:800 7px/1 Orbitron,sans-serif;letter-spacing:.18em;color:#ffe9a8;text-shadow:0 1px 1px #500;pointer-events:none';
-        bodyEl.insertBefore(vd, btn);
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var l = barHost.querySelector('.lock'); if (l) l.classList.add('shake');
-          speak('Aapka balance kam hai, account activate karne ke liye 300 rupay deposit karein');
-          track('unlock_click');
-          setTimeout(function () { location.href = '/deposit'; }, 400);
-        }, true);
-      }
-    }
+    ovFrame = fr;
+    bar = barHost;
   }
-  function setText(id, txt) { var el = bar && bar.querySelector('#' + id); if (el && el.textContent !== txt) el.textContent = txt; }
-  function setWin(el, txt, kind) {
-    if (!el) return;
-    var q = el.querySelector('.win .strip i'); if (!q) return;
-    q.textContent = txt;
-    if (kind) el.setAttribute('data-v', kind); else el.removeAttribute('data-v');
+  function setText(id, txt) {
+    if (!ovReady || !ovWin) return;
+    try { var el = ovWin.document.getElementById(id); if (el && el.textContent !== txt) el.textContent = txt; } catch (e) {}
+  }
+  function setPush(h) {
+    document.body.style.paddingTop = h + 'px';
   }
   var store = { 0: [], 1: [], 2: [], 3: [] };
   var issues = { 0: '', 1: '', 2: '', 3: '' };
@@ -391,52 +430,107 @@
     }
     return out.slice(0, 10);
   }
+  var lastFedKey = '';
+  function feedPanel(mi, bal) {
+    if (!ovReady || !ovWin) return;
+    var d;
+    try { d = ovWin.document; } catch (e) { return; }
+    var m = MODES[mi];
+    // mode label
+    var modeEl = d.getElementById('mode');
+    if (modeEl) modeEl.textContent = m.label.replace('Wingo ', '').toUpperCase();
+    // countdown
+    var left = m.dur - (Math.floor(Date.now() / 1000) % m.dur);
+    if (typeof ovWin.setCountdown === 'function') ovWin.setCountdown(left);
+    // period
+    var per = findOne('[class*=period]') || findOne('[class*=issue]');
+    var pv = per && (per.textContent || '').match(/\d{6,}/);
+    var perEl = d.getElementById('per');
+    if (perEl && pv) perEl.innerHTML = '<small>PERIOD</small><b>#' + pv[0] + '</b>';
+    // draw results through panel animation
+    var r = results(m);
+    if (!r.length && store[m.mi] && store[m.mi].length) r = store[m.mi];
+    if (r.length && ovWin.runDraw) {
+      var key = mi + '|' + (pv ? pv[0] : '') + '|' + r[0];
+      if (key !== lastFedKey) {
+        lastFedKey = key;
+        try { ovWin.runDraw({ size: r[0] >= 5 ? 'BIG' : 'SMALL', nums: [r[1] || r[0], r[0], r[2] || r[0]], period: pv ? '#' + pv[0] : '' }); } catch (e) {}
+      }
+    }
+    // auto-resize iframe
+    var cap = d.getElementById('cap');
+    if (cap && ovFrame) {
+      var h = cap.offsetHeight + 16;
+      if (h > 40) { ovFrame.style.height = h + 'px'; setPush(h); }
+    }
+  }
   function tickWingo() {
     if (path() !== '/home' || hash().indexOf('g=wingo') < 0) {
-      if (barHost) { barHost.remove(); barHost = null; }
-      bar = null; barMode = ''; return;
+      if (barHost) unmount();
+      return;
     }
     var bal = readBalance();
     var locked = bal == null || bal < MIN;
+    if (!locked && bal != null && bal >= PRO) depositDone = true;
     var wasMode = barMode;
     installBar(locked);
     if (wasMode !== barMode) track(locked ? 'wingo_open' : 'deposit_confirm', { v: bal });
-    if (!locked) say('demo');
+    // voice triggers
+    if (locked) {
+      say('low');
+    } else if (!depositDone || demoCount < DEMO_MAX) {
+      say('demo');
+    }
     var mi = 0;
     for (var i = 0; i < MODES.length; i++) if (document.body.textContent && document.body.textContent.indexOf(MODES[i].key) >= 0) { mi = i; break; }
     var m = MODES[mi];
-    setText('mode', m.label.replace('Wingo ', '').toUpperCase());
-    // period + countdown from DOM sync, else from clock
-    var per = findOne('[class*=period]') || findOne('[class*=issue]');
-    var pv = per && (per.textContent || '').match(/\d{6,}/);
-    setText('per', pv ? '#' + pv[0] : '#———');
-    var tm = findOne('[class*=time],[class*=countdown],[class*=cd]');
-    var tv = tm && (tm.textContent || '').match(/\d{1,2}:\d{2}/);
-    var left = m.dur - (Math.floor(Date.now() / 1000) % m.dur);
-    setText('tm', tv ? tv[0] : ('0' + Math.floor(left / 60)).slice(-2) + ':' + ('0' + (left % 60)).slice(-2));
+    // feed the panel iframe
+    feedPanel(mi, bal);
     var r = results(m);
     if (!r.length && store[m.mi] && store[m.mi].length) r = store[m.mi];
     window.__GBGM_LITE_RESULTS = store;
-    var show = r.length ? r : [];
-    if (show.length) say('win');
-    var orbs = ['o0', 'o1', 'o2'];
-    for (var k = 0; k < 3; k++) setWin(bar && bar.querySelector('#' + orbs[k]), show.length > k ? String(show[k]) : '?', '');
-    setWin(bar && bar.querySelector('#res'), show.length ? String(show[0]) : 'READY', show.length ? (show[0] >= 5 ? 'big' : 'small') : '');
+    // engine prediction
     var ep = engine[m.mi];
-    var pr = ep || pending[m.mi] || predict(pv ? pv[0] : Date.now(), m.mi);
+    var pv = findOne('[class*=period]');
+    var pvt = pv && (pv.textContent || '').match(/\d{6,}/);
+    var pr = ep || pending[m.mi] || predict(pvt ? pvt[0] : Date.now(), m.mi);
     var eng = !!ep;
     var hit = typeof pr.hit === 'boolean' ? (pr.hit ? 'HIT ✓' : 'MISS') : '';
     var tag = eng ? (pr.controlled ? 'CTRL' : (pr.source === 'local' ? 'LOCAL ENGINE' : String(pr.source || '').toUpperCase())) : 'OFFLINE';
-    var hint = '#' + String(pr.issue || '').slice(-5) + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color + ' • ' + tag + (hit ? ' • ' + hit : '');
-    if (bal != null && bal >= PRO) {
-      setText('st', '₹2000 CONFIRMED • ' + hint);
-      setText('pct', eng ? '100%' : (pr.hit === true ? '100%' : 'LIVE'));
+    // demo / live / confirmed status
+    var statusLine, pctLine;
+    if (!depositDone && demoCount < DEMO_MAX) {
+      // demo mode
+      bumpDemo();
+      statusLine = 'DEMO [' + demoCount + '/' + DEMO_MAX + '] • #' + String(pr.issue || '').slice(-5) + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color;
+      pctLine = 'DEMO';
+    } else if (depositDone && bal != null && bal >= PRO) {
+      if (liveCount < DEMO_LIVE) {
+        // live mode — accurate predictions from engine
+        bumpLive();
+        statusLine = '₹2000 CONFIRMED • #' + String(pr.issue || '').slice(-5) + ' NEXT ' + pr.n + ' • ' + pr.bs + ' • ' + pr.color + ' • ' + tag;
+        pctLine = eng ? '100%' : 'LIVE';
+        if (hit) statusLine += ' • ' + hit;
+      } else {
+        // auto-switch: random predictions (engine still tracked but shown as random)
+        var rn = Math.floor(Math.random() * 10);
+        var rbs = rn >= 5 ? 'BIG' : 'SMALL';
+        var rc = rn === 0 ? 'RED+VIOLET' : rn === 5 ? 'GREEN+VIOLET' : (rn % 2 ? 'GREEN' : 'RED');
+        statusLine = 'LIVE • #' + String(pr.issue || '').slice(-5) + ' NEXT ' + rn + ' • ' + rbs + ' • ' + rc;
+        pctLine = 'LIVE';
+      }
+    } else if (depositDone) {
+      statusLine = 'DEPOSIT ₹2000 TO ACTIVATE • #' + String(pr.issue || '').slice(-5) + ' NEXT ' + pr.n + ' • ' + pr.bs;
+      pctLine = 'LOCKED';
     } else {
-      setText('st', 'DEMO 100% • ' + hint);
-      setText('pct', eng ? 'DEMO' : 'DEMO');
+      statusLine = 'DEMO EXPIRED • DEPOSIT ₹300 TO CONTINUE';
+      pctLine = '0%';
     }
+    setText('st', statusLine);
+    setText('pct', pctLine);
     window.__GBGM_LITE_PREDICTION = { mode: m.key, issue: pr.issue, n: pr.n, bigSmall: pr.bs, color: pr.color,
-      hit: pr.hit, results: store, engine: eng, source: pr.source, controlled: pr.controlled, tag: tag };
+      hit: pr.hit, results: store, engine: eng, source: pr.source, controlled: pr.controlled, tag: tag,
+      demoCount: demoCount, liveCount: liveCount, depositDone: depositDone };
   }
 
   /* ---------- boot ---------- */
@@ -459,11 +553,11 @@
         if (!wingoTimer) { loadEngine(); pollAll(); tickWingo(); wingoTimer = setInterval(tickWingo, 1000); pollTimer = setInterval(function () { pollAll(); loadEngine(); }, 2000); }
       } else if (wingoTimer) {
         clearInterval(wingoTimer); wingoTimer = null; clearInterval(pollTimer); pollTimer = null;
-        if (barHost) { barHost.remove(); barHost = null; } bar = null; barMode = '';
+        unmount();
       }
     } else if (wingoTimer) {
       clearInterval(wingoTimer); wingoTimer = null; clearInterval(pollTimer); pollTimer = null;
-      if (barHost) { barHost.remove(); barHost = null; } bar = null; barMode = '';
+      unmount();
     }
   }
   track('app_open');

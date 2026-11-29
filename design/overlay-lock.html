@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -6,7 +6,7 @@
 <title>Red Draw Bar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900\u0026family=Share+Tech+Mono\u0026display=swap" rel="stylesheet">
 <style>
 /*
 VOICE: premium neon-glass gadget for a phone screen — smooth, confident, nothing jittery
@@ -245,7 +245,7 @@ async function decodePeriod(want){
 let LEN=60,left=60;
 const showTm=()=>{const m=Math.floor(left/60),c=left%60,e=$('tm');e.textContent=pad(m,2)+':'+pad(c,2);e.className=left===0?'zero':left<=5?'low':''};
 function resetTimer(){left=LEN;showTm()}
-setInterval(()=>{if(!busy&&left>0){left--;showTm()}},1000);
+setInterval(()=>{if(!busy\u0026\u0026left>0){left--;showTm()}},1000);
 window.setCountdown=n=>{left=Math.max(0,Math.floor(+n)||0);showTm()};
 showTm();
 
@@ -254,7 +254,7 @@ let typing=0;
 async function say(txt,ok){const me=++typing,el=$('st');el.className=ok?'ok':'';
   for(let i=1;i<=txt.length;i++){if(me!==typing)return;el.textContent=txt.slice(0,i);if(i%2===0)await sleep(12)}}
 const idle=()=>[`> ping node-${pad(rnd(64),2)} .. ${8+rnd(40)}ms`,`> sync 0x${rch()+rch()+rch()+rch()} [OK]`,`> buffer ${40+rnd(60)}% stable`,'> waiting for draw'];
-setInterval(()=>{if(!busy&&!hold){const a=idle();say(a[rnd(a.length)])}},3200);
+setInterval(()=>{if(!busy\u0026\u0026!hold){const a=idle();say(a[rnd(a.length)])}},3200);
 say('> system ready');
 const prog=p=>{$('pbar').style.width=p+'%';$('pct').textContent=Math.round(p)+'%'};
 
@@ -281,7 +281,7 @@ async function draw(o={}){
   orbs.forEach(o=>{o.className='orb';reset(o,'?')});
 
   prog(8);await say('> connecting server ...');prog(18);
-  say('> decoding period ...');const p=await decodePeriod(o.period&&String(o.period).slice(-3));prog(34);
+  say('> decoding period ...');const p=await decodePeriod(o.period\u0026\u0026String(o.period).slice(-3));prog(34);
   await say('> period ...'+p+' locked');
 
   say('> decrypting result ...');prog(46);
@@ -292,7 +292,7 @@ async function draw(o={}){
   res.dataset.v=r.toLowerCase();beep(r==='BIG'?330:660,.3,'triangle',.06);prog(60);
   say('> result = '+r);await sleep(350);
 
-  const ok=Array.isArray(o.nums)&&o.nums.length===3&&o.nums.every(x=>Number.isInteger(+x)&&+x>=0&&+x<=9);
+  const ok=Array.isArray(o.nums)\u0026\u0026o.nums.length===3\u0026\u0026o.nums.every(x=>Number.isInteger(+x)\u0026\u0026+x>=0\u0026\u0026+x<=9);
   const nums=ok?o.nums.map(Number):[rnd(10),rnd(10),rnd(10)];
   orbs.forEach(o=>o.classList.add('spin'));say('> rolling balls ...');ticks(16,1500);
   await Promise.all(orbs.map((o,i)=>reel(o,Array.from({length:22},()=>rnd(10)).concat(nums[i]),1700,n=>`<i class="bb b${n}"></i>`)));
@@ -330,9 +330,9 @@ $('dep').addEventListener('click',()=>{
 
 const MODES={'1m':['1 MIN',60],'30s':['30 SEC',30]};
 window.setWingoMode=k=>{const m=MODES[k];if(m){$('mode').textContent=m[0];LEN=m[1];resetTimer()}};
-window.runDraw=o=>{if(o&&o.mode)setWingoMode(o.mode);return draw(o)};
-addEventListener('message',e=>{const d=e.data;if(d==='unlock')unlockBar();else if(d==='lock')lockBar();else if(d==='draw')draw();else if(d&&d.type==='draw')draw(d)});
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();if(!locked)draw()}});
+window.runDraw=o=>{if(o\u0026\u0026o.mode)setWingoMode(o.mode);return draw(o)};
+addEventListener('message',e=>{const d=e.data;if(d==='unlock')unlockBar();else if(d==='lock')lockBar();else if(d==='draw')draw();else if(d\u0026\u0026d.type==='draw')draw(d)});
+document.addEventListener('keydown',e=>{if(e.code==='Space'\u0026\u0026e.target===document.body){e.preventDefault();if(!locked)draw()}});
 
 /* ---------- red plasma ribbons + faint code inside the capsule ---------- */
 const cv=$('fx'),cx=cv.getContext('2d');let W=0,H=0,t=0,cols=[];
