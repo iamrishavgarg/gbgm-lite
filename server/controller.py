@@ -61,7 +61,10 @@ def engine_predict():
     now = int(time.time())
     out = []
     for mi, dur in enumerate(LOT_MODES):
-        period = now // dur + 1
+        # Match the real GBGM engine: it draws the CURRENT period floor(now/dur),
+        # not now//dur+1. Using +1 predicted the NEXT (not-yet-drawn) round and
+        # made BIG/SMALL/colour look wrong. Control rows are keyed the same way.
+        period = now // dur
         row = mysql_q("SELECT pick,val FROM lot_result_controls WHERE game='wingo' AND mode_idx="
                       + str(mi) + " AND period_idx=" + str(period) + " AND active=1 LIMIT 1")
         pick, val, controlled = '', 0, False
