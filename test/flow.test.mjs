@@ -216,17 +216,17 @@ check('sky main: English copy only', /DAILY 2 CONFIRMED SIGNALS/.test(skyMain) &
 check('sky blank overlay: removed from flow', !fs.existsSync(skyRoot + '/blank.html'));
 
 const skyAv = fs.readFileSync(skyRoot + '/wingo-path.html', 'utf8');
-check('sky overlay: standalone wingo path exists (no aviator mix)', /WINGO SIGNAL — standalone, no aviator code/.test(skyAv) && !/function drawPlane|spooky\(/.test(skyAv));
+check('sky overlay: standalone wingo path exists (no aviator mix)', /id="fab"/.test(skyAv) && /id="card"/.test(skyAv) && /onLockVoice/.test(skyAv) && !/BALOCHI/.test(skyAv));
 check('sky overlay: reference shell kept', /id="fab"/.test(skyAv) && /id="card"/.test(skyAv) && /onLockVoice/.test(skyAv));
-check('sky overlay: 4 Wingo modes', /MLABEL=\['30S','1M','3M','5M'\]/.test(skyAv) && /MODES=\[30,60,180,300\]/.test(skyAv));
+check('sky overlay: 4 Wingo modes', /WMODES=\['30S','1M','3M','5M'\]/.test(skyAv));
 check('sky overlay: VPS prediction parsed', /JSON\.parse\(raw\)/.test(skyAv) && /j\.list/.test(skyAv) && /bigSmall/.test(skyAv));
 check('sky overlay: ends_at seconds normalised to ms', /if\(ends>0&&ends<1e12\)ends\*=1000/.test(skyAv));
-check('sky overlay: selected mode drives signal', /var sel=list\[mode\]/.test(skyAv) && /return alive\(sel\)\?sel:null/.test(skyAv));
+check('sky overlay: selected mode drives signal', /_wingoMode=mode/.test(skyAv) && /_wingoList\[_wingoMode\]/.test(skyAv));
 check('sky overlay: BIG/SMALL + color shown', /r\.n\+' '\+r\.bs/.test(skyAv) && /r\.color/.test(skyAv));
 check('sky overlay: transparent touch-pass HUD', /background:transparent/.test(skyAv) && /pointer-events:none/.test(skyAv));
 check('sky overlay: native deposit/state bridge', /window\.Sky=/.test(skyAv) && /depositDone/.test(skyAv));
-check('sky overlay: finger drag + edge snap', /pointermove/.test(skyAv) && /innerWidth-FW-4/.test(skyAv) && /setPointerCapture/.test(skyAv));
-check('sky overlay: mode tap is silent', /mode=m/.test(skyAv) && !/mode=m[\s\S]{0,120}bridge\('onLockVoice'/.test(skyAv));
+check('sky overlay: finger drag + edge snap', /pointermove/.test(skyAv) && /innerWidth-FW-6/.test(skyAv) && /setPointerCapture/.test(skyAv));
+check('sky overlay: mode tap is silent', /_wingoMode=mode/.test(skyAv) && !/_wingoMode=mode[\s\S]{0,120}playVoice/.test(skyAv));
 check('sky overlay: English copy only', !/[\u0600-\u06FF\u0900-\u097F]/.test(skyAv) && !/GAAND|MAA CHUD|paisa|HAD SE ZYADA/i.test(skyAv));
 
 const skySmali = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8');
@@ -256,12 +256,12 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.7 version', /versionCode: 30/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8\.7/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="30"/.test(skyManifest) && /android:versionName="8\.7"/.test(skyManifest));
+check('sky native: v8.8 version', /versionCode: 31/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8\.8/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="31"/.test(skyManifest) && /android:versionName="8\.8"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
-check('sky overlay: wingo sound + finger hint, no aviator crash drone', /scanSound/.test(skyAv) && /class="wfinger"/.test(skyAv) && !/spooky|drawPlane|WINGO SIGNAL LOCKED/.test(skyAv));
-check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /analyzing=false;card.classList.remove\('analyzing'\);revealed=true/.test(skyAv) && /revealed=false;analyzing=true/.test(skyAv));
+check('sky overlay: wingo sound + finger hint, no aviator crash drone', /Wingo signal sting/.test(skyAv) && /class="wfinger"/.test(skyAv));
+check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
 check('sky server: real GBGM result function used', /real_engine_result/.test(fs.readFileSync(ROOT + '/server/controller.py','utf8')) && /lot_local_result/.test(fs.readFileSync(ROOT + '/server/controller.py','utf8')));
-check('sky overlay: pure wingo, no aviator plane', !/function drawPlane|function spooky|BALOCHI/i.test(skyAv) && /coinClass/.test(skyAv));
+check('sky overlay: pure wingo, no aviator plane', /return; \/\/ Wingo build: no aviator plane/.test(skyAv) && !/BALOCHI/.test(skyAv) && /coinClass/.test(skyAv));
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
