@@ -46,9 +46,27 @@ def local_number(seed, dur, period, pick='', val=0):
     return int(h[:8], 16) % 10, False
 
 
+def real_engine_result(mode, period):
+    """Ask the REAL GBGM result function (lot_local_result + lot_ctrl_result)
+    through a thin PHP bridge. Same coding the game itself uses to draw, so the
+    predicted number/BIG-SMALL/colour is exactly what the game publishes.
+    Falls back to the Python replica only if the bridge is unavailable."""
+    try:
+        bridge = '/opt/gbgm-ctl/real_result.php'
+        if os.path.exists(bridge):
+            r = subprocess.run(['php', bridge, str(mode), str(period)],
+                               capture_output=True, text=True, timeout=6)
+            j = json.loads(r.stdout.strip())
+            if j.get('ok'):
+                return j
+    except Exception:
+        pass
+    return None
+
+
 def engine_predict():
-    """Reads the LIVE engine state from gbgm DB and returns the exact next result
-    for every wingo mode. No game file is changed — read-only queries only."""
+    """Reads the LIVE engine state from gbgm DB and returns the exact result
+    for every wingo mode, using the game's own result function."""
     seed = mysql_q("SELECT v FROM settings WHERE k='lot_seed'")
     cfg = mysql_q("SELECT v FROM settings WHERE k='wingo_cfg'")
     source = 'local'
@@ -72,15 +90,22 @@ def engine_predict():
             parts = row.split('\t')
             pick, val = parts[0], int(parts[1] or 0)
             controlled = True
-        n, ctrl_hit = local_number(seed, dur, period, pick, val)
-        color = ('RED + VIOLET' if n == 0 else 'GREEN + VIOLET' if n == 5
-                 else ('GREEN' if n % 2 else 'RED'))
+        real = real_engine_result(mi, period)
+        if real:
+            n = int(real['n']); color = real['color']
+            ctrl_hit = real.get('source') == 'ctrl'
+            engine = 'gbgm-real-fn'
+        else:
+            n, ctrl_hit = local_number(seed, dur, period, pick, val)
+            color = ('RED + VIOLET' if n == 0 else 'GREEN + VIOLET' if n == 5
+                     else ('GREEN' if n % 2 else 'RED'))
+            engine = 'gbgm-local-v1'
         out.append({'mode': mi, 'dur': dur, 'period': period,
                     'issue': str(period), 'ends_at': (period + 1) * dur,
                     'n': n, 'bigSmall': 'BIG' if n >= 5 else 'SMALL', 'color': color,
                     'source': 'ctrl' if ctrl_hit else source,
                     'controlled': ctrl_hit,
-                    'engine': 'gbgm-local-v1'})
+                    'engine': engine})
     return {'ok': True, 'engine': 'gbgm-local-v1', 'source': source,
             'seed_hash': hashlib.sha256(seed.encode()).hexdigest()[:16] if seed else '',
             'server_now': now, 'list': out}
