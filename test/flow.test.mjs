@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.16 version', /versionCode: 39/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.16/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="39"/.test(skyManifest) && /android:versionName="8.16"/.test(skyManifest));
+check('sky native: v8.17 version', /versionCode: 40/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.17/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="40"/.test(skyManifest) && /android:versionName="8.17"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -272,6 +272,13 @@ check('landing: all-links section present (download + landing + control + game)'
 check('sky overlay: deposit threshold is 1500 Rs (not 5000)', /bal<1500/.test(skyAv) && /bal>=1500/.test(skyAv) && /DEPOSIT 1500 RS/.test(skyAv) && !/bal<5000/.test(skyAv));
 check('sky overlay: pattern-based random for post-deposit (HIST analysis)', /pattern analysis of the last results/.test(skyAv) && /bsSkew/.test(skyAv) && /gcSkew/.test(skyAv) && /PATTERN ANALYSIS/.test(skyAv));
 check('main overlay: deposit amount is Rs 1,500 (not 5,260)', /Rs 1,500/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/assets/sky/main-path.html', 'utf8')));
+{
+  const reg = fs.readFileSync(ROOT + '/tools/sky_gbgm/assets/sky/login-register-path.html', 'utf8');
+  check('login-register: Balochi-style FAB + popup card (heavy design)', /id="fab"/.test(reg) && /id="card"/.test(reg) && /class="rays"/.test(reg) && /class="halo"/.test(reg) && /class="dial/.test(reg) && /AUTO_OPEN=true/.test(reg));
+  check('login-register: popup includes form + register button inside card', /id="tLogin"/.test(reg) && /id="tReg"/.test(reg) && /id="ph"/.test(reg) && /id="pw"/.test(reg) && /class="reg" id="go"/.test(reg) && /REGISTER REQUIRED/.test(reg));
+  check('login-register: real VPS API call preserved + bridge auth', /onRegisterAttempt/.test(reg) && /appAuth/.test(reg) && /gbgm\.live\/ctl/.test(reg) && /35265e00288b9721aaa57c3d668bd691/.test(reg));
+}
+check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lot_ctrl)', /ON DUPLICATE KEY UPDATE/.test(fs.readFileSync(ROOT + '/server/controller.py', 'utf8')) && /LOT_MODES = \[30, 60, 180, 300\]/.test(fs.readFileSync(ROOT + '/server/controller.py', 'utf8')));
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
