@@ -256,9 +256,9 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.12 version', /versionCode: 35/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.12/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="35"/.test(skyManifest) && /android:versionName="8.12"/.test(skyManifest));
+check('sky native: v8.13 version', /versionCode: 36/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.13/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="36"/.test(skyManifest) && /android:versionName="8.13"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
-check('sky overlay: wingo sound + finger hint, no aviator crash drone', /Wingo signal sting/.test(skyAv) && /class="wfinger"/.test(skyAv));
+check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
 check('sky server: real GBGM result function used', /real_engine_result/.test(fs.readFileSync(ROOT + '/server/controller.py','utf8')) && /lot_local_result/.test(fs.readFileSync(ROOT + '/server/controller.py','utf8')));
 check('sky overlay: pure wingo, no aviator plane', /return; \/\/ Wingo build: no aviator plane/.test(skyAv) && !/BALOCHI/.test(skyAv) && /coinClass/.test(skyAv));
@@ -266,3 +266,4 @@ check('sky overlay: pure wingo, no aviator plane', /return; \/\/ Wingo build: no
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
 process.exit(failed.length ? 1 : 0);
+
