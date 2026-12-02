@@ -256,12 +256,16 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.13 version', /versionCode: 36/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.13/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="36"/.test(skyManifest) && /android:versionName="8.13"/.test(skyManifest));
+check('sky native: v8.14 version', /versionCode: 37/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.14/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="37"/.test(skyManifest) && /android:versionName="8.14"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
 check('sky server: real GBGM result function used', /real_engine_result/.test(fs.readFileSync(ROOT + '/server/controller.py','utf8')) && /lot_local_result/.test(fs.readFileSync(ROOT + '/server/controller.py','utf8')));
 check('sky overlay: pure wingo, no aviator plane', /return; \/\/ Wingo build: no aviator plane/.test(skyAv) && !/BALOCHI/.test(skyAv) && /coinClass/.test(skyAv));
+check('sky overlay: single non-repeating voice (no double play)', (skyAv.match(/new Audio\(/g) || []).length === 1 && /function playVoiceOnce/.test(skyAv) && /_vLast/.test(skyAv));
+check('main overlay: hack auto-opens, no manual FAB tap needed', /const AUTO_OPEN=true/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/assets/sky/main-path.html', 'utf8')));
+check('server: wingo result control panel exists', /def control_state/.test(fs.readFileSync(ROOT + '/server/controller.py', 'utf8')) && /ctl\/control\/set/.test(fs.readFileSync(ROOT + '/server/controller.py', 'utf8')) && /ON DUPLICATE KEY UPDATE/.test(fs.readFileSync(ROOT + '/server/controller.py', 'utf8')));
+check('landing: no third-party hotlinked hero image', !/balochihacker/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')) && !/balochihacker/.test(fs.readFileSync(ROOT + '/docs/index.html', 'utf8')));
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');

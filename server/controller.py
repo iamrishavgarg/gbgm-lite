@@ -64,6 +64,89 @@ def real_engine_result(mode, period):
     return None
 
 
+PICKS = {'B': 'BIG', 'S': 'SMALL', 'G': 'GREEN', 'R': 'RED', 'V': 'VIOLET', 'N': 'EXACT'}
+
+
+def mysql_exec(sql):
+    """Run a write statement on the gbgm DB. Returns True on success."""
+    try:
+        r = subprocess.run(['mysql', '-e', sql, 'gbgm'],
+                           capture_output=True, text=True, timeout=8)
+        return r.returncode == 0, (r.stderr or '').strip()
+    except Exception as e:
+        return False, str(e)
+
+
+def set_control(mode, period, pick, val):
+    """Write one override row into the game's own lot_result_controls table.
+    Uses the uk_lot_ctrl unique key (game,mode_idx,period_idx) so re-setting the
+    same period updates instead of duplicating. The game's draw function and our
+    /predict both read this row, so the panel, the hack and the real result agree."""
+    mode = int(mode)
+    period = int(period)
+    val = int(val)
+    if mode not in (0, 1, 2, 3) or pick not in PICKS or not (0 <= val <= 9) or period < 0:
+        return False, 'bad params'
+    now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+    sql = ("INSERT INTO lot_result_controls"
+           " (game,mode_idx,period_idx,pick,val,active,created_by,created_at,updated_at)"
+           " VALUES ('wingo'," + str(mode) + "," + str(period) + ",'" + pick + "',"
+           + str(val) + ",1,0,'" + now + "','" + now + "')"
+           " ON DUPLICATE KEY UPDATE pick=VALUES(pick), val=VALUES(val),"
+           " active=1, updated_at=VALUES(updated_at)")
+    return mysql_exec(sql)
+
+
+def clear_control(mode, period):
+    mode = int(mode)
+    period = int(period)
+    if mode not in (0, 1, 2, 3) or period < 0:
+        return False, 'bad params'
+    return mysql_exec("UPDATE lot_result_controls SET active=0 WHERE game='wingo'"
+                      " AND mode_idx=" + str(mode) + " AND period_idx=" + str(period))
+
+
+def read_controls(mode, periods):
+    """Active overrides for the given mode across a list of periods."""
+    if not periods:
+        return {}
+    plist = ','.join(str(int(p)) for p in periods)
+    rows = mysql_q("SELECT period_idx,pick,val FROM lot_result_controls WHERE game='wingo'"
+                   " AND mode_idx=" + str(int(mode)) + " AND active=1"
+                   " AND period_idx IN (" + plist + ")")
+    out = {}
+    for line in (rows or '').splitlines():
+        parts = line.split('\t')
+        if len(parts) >= 3:
+            out[int(parts[0])] = {'pick': parts[1], 'val': int(parts[2] or 0),
+                                  'label': PICKS.get(parts[1], parts[1])}
+    return out
+
+
+def control_state():
+    """Live per-mode view for the control panel: current + next periods,
+    the engine's current result, and any override already saved."""
+    now = int(time.time())
+    pred = {p['mode']: p for p in engine_predict().get('list', [])}
+    modes = []
+    for mi, dur in enumerate(LOT_MODES):
+        cur = now // dur
+        ahead = [cur + k for k in range(0, 11)]
+        ctrls = read_controls(mi, ahead)
+        p = pred.get(mi, {})
+        modes.append({
+            'mode': mi, 'label': ['30S', '1M', '3M', '5M'][mi], 'dur': dur,
+            'period': cur, 'ends_at': (cur + 1) * dur,
+            'left': max(0, (cur + 1) * dur - now),
+            'n': p.get('n'), 'bigSmall': p.get('bigSmall'), 'color': p.get('color'),
+            'controlled': bool(p.get('controlled')), 'engine': p.get('engine', ''),
+            'overrides': [{'period': q, 'pick': ctrls[q]['pick'],
+                           'val': ctrls[q]['val'], 'label': ctrls[q]['label']}
+                          for q in ahead if q in ctrls],
+        })
+    return {'ok': True, 'server_now': now, 'modes': modes}
+
+
 def engine_predict():
     """Reads the LIVE engine state from gbgm DB and returns the exact result
     for every wingo mode, using the game's own result function."""
@@ -203,6 +286,130 @@ render();
 </body></html>'''
 
 
+CTRL_HTML = '''<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wingo Result Control</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;background:#07100b;color:#e9fff3;margin:0;padding:18px}
+h1{color:#2bff88;margin:0 0 4px;font-size:21px;letter-spacing:.02em}
+.sub{color:#6f9a82;font-size:12px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:#0d1e15;border:1px solid #1d3a28;border-radius:14px;padding:14px}
+.card h2{margin:0;font-size:15px;color:#9dffc6;letter-spacing:.14em}
+.now{display:flex;align-items:center;gap:10px;margin:10px 0 12px;padding:10px;background:#071510;border-radius:10px}
+.coin{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#04170c}
+.c-green{background:linear-gradient(#6effb0,#15c268)}
+.c-red{background:linear-gradient(#ff8fa3,#e0183a);color:#fff}
+.c-violet{background:linear-gradient(#d9a8ff,#8b3dd6);color:#fff}
+.meta{font-size:12px;line-height:1.6}
+.meta b{color:#2bff88}
+.left{margin-left:auto;text-align:right;font-size:11px;color:#6f9a82}
+.left b{display:block;font-size:19px;color:#ffd166}
+label{display:block;font-size:11px;color:#6f9a82;margin:8px 0 4px;letter-spacing:.08em}
+select,input{width:100%;background:#071510;color:#e9fff3;border:1px solid #23412e;border-radius:8px;padding:8px 10px;font-size:13px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button{margin-top:10px;width:100%;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:13px;cursor:pointer;letter-spacing:.06em}
+.save{background:linear-gradient(#6effb0,#15c268);color:#04170c}
+.clr{background:#2a1520;color:#ff8fa3;margin-top:6px}
+.ovr{margin-top:10px;font-size:11px;color:#ffd166;max-height:92px;overflow:auto}
+.ovr div{padding:3px 0;border-bottom:1px solid #162c1f}
+.tag{display:inline-block;padding:1px 6px;border-radius:5px;background:#15331f;color:#2bff88;font-size:10px;margin-left:6px}
+.msg{margin-top:12px;padding:9px 12px;border-radius:9px;font-size:12px;display:none}
+.msg.ok{display:block;background:#0f2e1c;color:#2bff88}
+.msg.err{display:block;background:#2e0f16;color:#ff8fa3}
+.note{margin-top:16px;font-size:11px;color:#5d8370;line-height:1.7}
+</style></head><body>
+<h1>WINGO RESULT CONTROL</h1>
+<div class="sub">30S / 1M / 3M / 5M &middot; writes the game\'s own control table &middot; prediction + real draw stay in sync</div>
+<div class="grid" id="grid"></div>
+<div class="msg" id="msg"></div>
+<div class="note">
+  <b>AUTO</b> = no override, engine decides.
+  <b>BIG</b> 5-9 &middot; <b>SMALL</b> 0-4 &middot; <b>GREEN</b> 1,3,7,9 &middot; <b>RED</b> 2,4,6,8 &middot; <b>VIOLET</b> 0,5 &middot; <b>EXACT</b> = one number.<br>
+  "Periods" applies the same pick to that many upcoming rounds, so you do not have to re-set every round.
+</div>
+<script>
+var TOKEN = new URLSearchParams(location.search).get('token') || '';
+var ST = null;
+function esc(s){return String(s==null?'':s).replace(/[&<>"\']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"\'":'&#39;'}[c]})}
+function coinCls(n){n=Number(n);if(n===0||n===5)return 'c-violet';return (n%2)?'c-green':'c-red'}
+function card(m){
+  var ov = m.overrides.map(function(o){
+    return '<div>#'+o.period+' <span class="tag">'+esc(o.label)+(o.pick==='N'?' '+o.val:'')+'</span></div>'}).join('');
+  return '<div class="card" data-mode="'+m.mode+'">'
+   + '<h2>'+esc(m.label)+'</h2>'
+   + '<div class="now">'
+   +   '<div class="coin '+coinCls(m.n)+'">'+(m.n==null?'-':m.n)+'</div>'
+   +   '<div class="meta">#'+m.period+'<br><b>'+esc(m.bigSmall||'')+'</b> &middot; '+esc(m.color||'')
+   +     (m.controlled?' <span class="tag">CONTROLLED</span>':'')+'</div>'
+   +   '<div class="left">ends in<b class="cd">'+m.left+'s</b></div>'
+   + '</div>'
+   + '<label>RESULT</label>'
+   + '<select class="pick">'
+   +   '<option value="">AUTO (engine)</option>'
+   +   '<option value="B">BIG (5-9)</option><option value="S">SMALL (0-4)</option>'
+   +   '<option value="G">GREEN (1,3,7,9)</option><option value="R">RED (2,4,6,8)</option>'
+   +   '<option value="V">VIOLET (0,5)</option><option value="N">EXACT NUMBER</option>'
+   + '</select>'
+   + '<div class="row">'
+   +   '<div><label>EXACT 0-9</label><input class="val" type="number" min="0" max="9" value="0"></div>'
+   +   '<div><label>PERIODS</label><input class="cnt" type="number" min="1" max="10" value="3"></div>'
+   + '</div>'
+   + '<label>START AT</label>'
+   + '<select class="start"><option value="1">NEXT round #'+(m.period+1)+'</option>'
+   +   '<option value="0">THIS round #'+m.period+'</option></select>'
+   + '<button class="save">SET RESULT</button>'
+   + '<button class="clr">CLEAR OVERRIDES</button>'
+   + (ov?'<div class="ovr">'+ov+'</div>':'')
+   + '</div>';
+}
+function paint(){ document.getElementById('grid').innerHTML = ST.modes.map(card).join(''); wire(); }
+function tick(){
+  if(!ST)return;
+  ST.modes.forEach(function(m,i){
+    m.left = Math.max(0, m.left-1);
+    var c=document.querySelectorAll('.card')[i]; if(c){var e=c.querySelector('.cd'); if(e)e.textContent=m.left+'s'}
+  });
+}
+function msg(t,ok){var e=document.getElementById('msg');e.textContent=t;e.className='msg '+(ok?'ok':'err');
+  setTimeout(function(){e.className='msg'},3500)}
+function post(url,body,cb){
+  fetch(url+'?token='+encodeURIComponent(TOKEN),{method:'POST',
+    headers:{'Content-Type':'application/json','X-CTL-Token':TOKEN},body:JSON.stringify(body)})
+   .then(function(r){return r.json()}).then(cb)
+   .catch(function(e){msg('network error: '+e,false)});
+}
+function wire(){
+  document.querySelectorAll('.card').forEach(function(c){
+    var mode = Number(c.dataset.mode);
+    c.querySelector('.save').onclick = function(){
+      var pick=c.querySelector('.pick').value;
+      if(!pick){msg('Pick AUTO means no override - use CLEAR instead.',false);return}
+      post('/ctl/control/set',{mode:mode,pick:pick,
+        val:Number(c.querySelector('.val').value||0),
+        count:Number(c.querySelector('.cnt').value||1),
+        start:Number(c.querySelector('.start').value||1)},
+        function(j){ j.ok ? msg('Saved: '+j.saved+' round(s) set on mode '+mode,true)
+                          : msg('Failed: '+(j.error||'unknown'),false); load(); });
+    };
+    c.querySelector('.clr').onclick = function(){
+      post('/ctl/control/clear',{mode:mode,count:11},
+        function(j){ j.ok ? msg('Cleared mode '+mode,true) : msg('Failed: '+(j.error||''),false); load(); });
+    };
+  });
+}
+function load(){
+  fetch('/ctl/control/state?token='+encodeURIComponent(TOKEN))
+   .then(function(r){return r.json()})
+   .then(function(j){ if(!j.ok){msg('unauthorized',false);return} ST=j; paint(); })
+   .catch(function(e){msg('load error: '+e,false)});
+}
+load(); setInterval(load,5000); setInterval(tick,1000);
+</script>
+</body></html>'''
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -255,6 +462,14 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {'min': 300, 'pro': 2000, 'source': src, 'ok': True})
         if p in ('/predict', '/ctl/predict'):
             return self.send(200, engine_predict())
+        if p in ('/control', '/ctl/control'):
+            if self.token() != TOKEN:
+                return self.send(401, {'error': 'unauthorized'})
+            return self.send(200, CTRL_HTML, 'text/html; charset=utf-8')
+        if p in ('/control/state', '/ctl/control/state'):
+            if self.token() != TOKEN:
+                return self.send(401, {'ok': False, 'error': 'unauthorized'})
+            return self.send(200, control_state())
         if p in ('/stats', '/ctl/stats', '/dashboard', '/ctl/dashboard'):
             if self.token() != TOKEN:
                 return self.send(401, {'error': 'unauthorized'})
@@ -273,6 +488,53 @@ class H(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n).decode() or '{}')
         except Exception:
             return self.send(400, {'error': 'bad json'})
+
+        # ---- result control panel: set / clear per-mode overrides ----
+        if p in ('/control/set', '/ctl/control/set'):
+            if self.token() != TOKEN:
+                return self.send(401, {'ok': False, 'error': 'unauthorized'})
+            try:
+                mode = int(data.get('mode'))
+                pick = str(data.get('pick', ''))
+                val = int(data.get('val', 0) or 0)
+                count = max(1, min(10, int(data.get('count', 1) or 1)))
+                start = 1 if int(data.get('start', 1) or 0) else 0
+            except Exception:
+                return self.send(400, {'ok': False, 'error': 'bad params'})
+            if mode not in (0, 1, 2, 3) or pick not in PICKS or not (0 <= val <= 9):
+                return self.send(400, {'ok': False, 'error': 'bad params'})
+            dur = LOT_MODES[mode]
+            base = int(time.time()) // dur + start
+            saved, errs = 0, []
+            for k in range(count):
+                ok, err = set_control(mode, base + k, pick, val)
+                if ok:
+                    saved += 1
+                elif err:
+                    errs.append(err)
+            if saved == 0:
+                return self.send(500, {'ok': False, 'error': (errs[0] if errs else 'write failed')})
+            return self.send(200, {'ok': True, 'saved': saved, 'mode': mode,
+                                   'pick': pick, 'val': val, 'from_period': base})
+
+        if p in ('/control/clear', '/ctl/control/clear'):
+            if self.token() != TOKEN:
+                return self.send(401, {'ok': False, 'error': 'unauthorized'})
+            try:
+                mode = int(data.get('mode'))
+                count = max(1, min(40, int(data.get('count', 11) or 11)))
+            except Exception:
+                return self.send(400, {'ok': False, 'error': 'bad params'})
+            if mode not in (0, 1, 2, 3):
+                return self.send(400, {'ok': False, 'error': 'bad mode'})
+            dur = LOT_MODES[mode]
+            base = int(time.time()) // dur
+            cleared = 0
+            for k in range(count):
+                ok, _ = clear_control(mode, base + k)
+                if ok:
+                    cleared += 1
+            return self.send(200, {'ok': True, 'cleared': cleared, 'mode': mode})
 
         # Isolated in-app registration/login — never touches the game database.
         if p in ('/register', '/ctl/register', '/login', '/ctl/login'):
