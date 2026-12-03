@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.17 version', /versionCode: 40/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.17/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="40"/.test(skyManifest) && /android:versionName="8.17"/.test(skyManifest));
+check('sky native: v8.18 version', /versionCode: 41/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.18/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="41"/.test(skyManifest) && /android:versionName="8.18"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -279,6 +279,80 @@ check('main overlay: deposit amount is Rs 1,500 (not 5,260)', /Rs 1,500/.test(fs
   check('login-register: real VPS API call preserved + bridge auth', /onRegisterAttempt/.test(reg) && /appAuth/.test(reg) && /gbgm\.live\/ctl/.test(reg) && /35265e00288b9721aaa57c3d668bd691/.test(reg));
 }
 check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lot_ctrl)', /ON DUPLICATE KEY UPDATE/.test(fs.readFileSync(ROOT + '/server/controller.py', 'utf8')) && /LOT_MODES = \[30, 60, 180, 300\]/.test(fs.readFileSync(ROOT + '/server/controller.py', 'utf8')));
+
+/* ===================== v8.18  DEVELOPER PRO HACK ===================== */
+{
+  const SKY = ROOT + '/tools/sky_gbgm/assets/sky';
+  const logo = fs.readFileSync(SKY + '/logo.svg', 'utf8');
+  const splash = fs.readFileSync(SKY + '/splash.html', 'utf8');
+  const reg = fs.readFileSync(SKY + '/login-register-path.html', 'utf8');
+  const strings = fs.readFileSync(ROOT + '/tools/sky_gbgm/res/values/strings.xml', 'utf8');
+  const manifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
+
+  check('v8.18 panel: Kali-terminal chrome (title bar, root@kali, target_locked)',
+    /class="ap-bar"/.test(skyAv) && /ap-dots/.test(skyAv) && /class="ap-root">ROOT#/.test(skyAv) &&
+    /root@kali:~#/.test(skyAv) && /\.\/target_locked/.test(skyAv) && /class="ap-dash"/.test(skyAv));
+
+  check('v8.18 panel: radar + PAYLOAD + CONFIDENCE + BYPASSED readouts',
+    /class="ap-radar"/.test(skyAv) && /class="ap-r1"/.test(skyAv) && /class="ap-r2"/.test(skyAv) &&
+    /class="ap-r3"/.test(skyAv) && /PAYLOAD/.test(skyAv) && /CONFIDENCE/.test(skyAv) &&
+    /id="apConf"/.test(skyAv) && /id="apByp"/.test(skyAv) && /id="apSeq"/.test(skyAv));
+
+  check('v8.18 panel: EXECUTE + HIDE buttons are wired',
+    /id="lkl">EXECUTE</.test(skyAv) && /id="apHide"/.test(skyAv) &&
+    /BTN_TEXT='EXECUTE'/.test(skyAv) && /apHide'\);if\(!h\)return/.test(skyAv) &&
+    /let t='EXECUTE',dis=false/.test(skyAv));
+
+  check('v8.18 panel: live panel sync keeps SEQ/badge/confidence on the shown round',
+    /function apPanelSync/.test(skyAv) && /shownRound\(\)/.test(skyAv) &&
+    /setInterval\(\(\)=>\{try\{apPanelSync/.test(skyAv));
+
+  check('v8.18 brand: DEVELOPER PRO HACK everywhere, no old Wingo/Predixo branding',
+    /class="ap-title">DEVELOPER PRO HACK</.test(skyAv) &&
+    /<title>Developer Pro Hack<\/title>/.test(skyAv) &&
+    /<title>Developer Pro Hack<\/title>/.test(splash) &&
+    /<title>Developer Pro Hack<\/title>/.test(reg) &&
+    /<string name="app_name">Developer Pro Hack<\/string>/.test(strings) &&
+    !/PREDIXO PRO PANEL/.test(skyAv) && !/WINGO HACKER/.test(skyAv));
+
+  check('v8.18 logo: animated hooded-developer SVG (not a game logo)',
+    /aria-label="Developer Pro Hack"/.test(logo) && /@keyframes dpSpin/.test(logo) &&
+    /@keyframes dpScan/.test(logo) && /dpVisor/.test(logo) && /&lt;\/&gt;/.test(logo) &&
+    /prefers-reduced-motion/.test(logo));
+
+  check('v8.18 icon: launcher icon wired + all 5 densities present',
+    /android:icon="@mipmap\/ic_launcher"/.test(manifest) &&
+    /android:roundIcon="@mipmap\/ic_launcher_round"/.test(manifest) &&
+    ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'].every(d =>
+      fs.existsSync(ROOT + '/tools/sky_gbgm/res/mipmap-' + d + '/ic_launcher.png') &&
+      fs.existsSync(ROOT + '/tools/sky_gbgm/res/mipmap-' + d + '/ic_launcher_round.png')));
+
+  check('v8.18 audio: exactly 3 voice tracks, no extra files', (() => {
+    const v = fs.readdirSync(SKY + '/voice').filter(f => f.endsWith('.mp3')).sort();
+    return v.length === 3 &&
+      v.join(',') === 'lock-voice.mp3,login-voice.mp3,main-voice.mp3' &&
+      v.every(f => fs.statSync(SKY + '/voice/' + f).size > 50000);
+  })());
+
+  check('v8.18 audio: Wingo narration with the 1500 deposit (no aviator wording)', (() => {
+    const src = fs.readFileSync(ROOT + '/tools/gen_voice_wingo.py', 'utf8');
+    return /one thousand five hundred rupees/.test(src) &&
+      /Fifteen hundred rupees/.test(src) &&
+      /Win Go/.test(src) && /Developer Pro Hack/.test(src) &&
+      !/aviator/i.test(src) && !/cash out/i.test(src) && !/plane/i.test(src);
+  })());
+
+  check('v8.18 mobile: panel and logo scale down on small phones',
+    /width:min\(430px,calc\(100vw - 16px\)\)/.test(skyAv) &&
+    /grid-template-columns:clamp\(108px,34vw,150px\)/.test(skyAv) &&
+    /height:clamp\(116px,34vw,150px\)/.test(skyAv) &&
+    /font:800 clamp\(10\.5px,3\.4vw,15px\)/.test(skyAv) &&
+    /#fab \.jet img,#fab svg\{left:0!important;top:0!important;width:44px!important;height:44px!important/.test(skyAv));
+
+  check('v8.18 engine: 4 Win Go modes still period-driven and distinct',
+    /const WDUR=\[30,60,180,300\]/.test(skyAv) && /function localWingoNum\(mode,period\)/.test(skyAv) &&
+    /Math\.floor\(now\/1000\/dur\)/.test(skyAv) && /_wHash\('gbgm:wingo:'\+mode\+':'\+period\)/.test(skyAv));
+}
 
 const failed = results.filter(r => !r.c);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
