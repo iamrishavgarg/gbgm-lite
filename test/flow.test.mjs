@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.19 version', /versionCode: 42/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.19/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="42"/.test(skyManifest) && /android:versionName="8.19"/.test(skyManifest));
+check('sky native: v8.20 version', /versionCode: 43/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.20/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="43"/.test(skyManifest) && /android:versionName="8.20"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -356,11 +356,11 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
   check('v8.19 fix: doLock reference bug replaced with lockNow(...)',
     !/doLock\(true\)/.test(skyAv) && /lockNow\(used,0,true\)/.test(skyAv));
 
-  check('v8.19 voice: ElevenLabs Alan Ace tracks installed (128 kbps mono MP3)', (() => {
+  check('v8.20 voice: ElevenLabs Arpit (deep Hindi male) tracks installed (128 kbps mono MP3)', (() => {
     const v = [
-      ['login-voice.mp3', 853273],
-      ['main-voice.mp3',  241381],
-      ['lock-voice.mp3',  841988]
+      ['login-voice.mp3', 852019],
+      ['main-voice.mp3',  110977],
+      ['lock-voice.mp3',  832793]
     ];
     return v.every(([name, size]) => {
       const p = SKY + '/voice/' + name;
