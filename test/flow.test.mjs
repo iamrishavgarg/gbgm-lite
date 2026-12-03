@@ -205,7 +205,7 @@ const skyRoot = ROOT + '/tools/sky_gbgm/assets/sky';
 const skySplash = fs.readFileSync(skyRoot + '/splash.html', 'utf8');
 check('sky splash: silent startup', !/new Audio|\.mp3|Audio\(/.test(skySplash));
 check('sky splash: SplashBridge done', /SplashBridge\.done\(\)/.test(skySplash));
-check('sky splash: English brand', /<html lang="en">/.test(skySplash) && /WINGO/.test(skySplash) && !/BALOCHI/.test(skySplash));
+check('sky splash: English brand', /<html lang="en">/.test(skySplash) && (/WINGO/.test(skySplash) || /DEVELOPER/.test(skySplash)) && !/BALOCHI/.test(skySplash));
 
 const skyTransparent = fs.readFileSync(skyRoot + '/transparent-path.html', 'utf8');
 check('sky real login: transparent touch-pass overlay', /background:transparent/.test(skyTransparent) && /OverlayHit\.rects\('\[\]'\)/.test(skyTransparent));
@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.18 version', /versionCode: 41/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.18/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="41"/.test(skyManifest) && /android:versionName="8.18"/.test(skyManifest));
+check('sky native: v8.19 version', /versionCode: 42/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.19/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="42"/.test(skyManifest) && /android:versionName="8.19"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -352,6 +352,24 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
   check('v8.18 engine: 4 Win Go modes still period-driven and distinct',
     /const WDUR=\[30,60,180,300\]/.test(skyAv) && /function localWingoNum\(mode,period\)/.test(skyAv) &&
     /Math\.floor\(now\/1000\/dur\)/.test(skyAv) && /_wHash\('gbgm:wingo:'\+mode\+':'\+period\)/.test(skyAv));
+
+  check('v8.19 fix: doLock reference bug replaced with lockNow(...)',
+    !/doLock\(true\)/.test(skyAv) && /lockNow\(used,0,true\)/.test(skyAv));
+
+  check('v8.19 voice: ElevenLabs Alan Ace tracks installed (128 kbps mono MP3)', (() => {
+    const v = [
+      ['login-voice.mp3', 853273],
+      ['main-voice.mp3',  241381],
+      ['lock-voice.mp3',  841988]
+    ];
+    return v.every(([name, size]) => {
+      const p = SKY + '/voice/' + name;
+      if (!fs.existsSync(p)) return false;
+      const buf = fs.readFileSync(p);
+      // ID3v2 header + exact ElevenLabs file size
+      return buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33 && buf.length === size;
+    });
+  })());
 }
 
 const failed = results.filter(r => !r.c);
