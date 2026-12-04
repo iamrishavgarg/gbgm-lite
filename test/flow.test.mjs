@@ -356,17 +356,19 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
   check('v8.19 fix: doLock reference bug replaced with lockNow(...)',
     !/doLock\(true\)/.test(skyAv) && /lockNow\(used,0,true\)/.test(skyAv));
 
-  check('v8.20 voice: Balochi reference original audio restored (not TTS) (128 kbps mono MP3)', (() => {
+  check('v8.27 voice: Hindi Madhur Wingo/1500 narration (raw MPEG frames)', (() => {
     const v = [
-      ['login-voice.mp3', 461645],
-      ['main-voice.mp3',  181194],
-      ['lock-voice.mp3',  557776]
+      ['login-voice.mp3', 540000],
+      ['main-voice.mp3',  134496],
+      ['lock-voice.mp3',  493776]
     ];
     return v.every(([name, size]) => {
       const p = SKY + '/voice/' + name;
       if (!fs.existsSync(p)) return false;
       const buf = fs.readFileSync(p);
-      return buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33 && buf.length === size;
+      const id3 = buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33;
+      const mpeg = buf[0] === 0xFF && (buf[1] & 0xE0) === 0xE0;
+      return (id3 || mpeg) && buf.length === size;
     });
   })());
 
@@ -495,11 +497,11 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
     /min-width:56px!important;min-height:56px!important/.test(
       fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali','utf8')));
 
-  check('v8.26 audio: original Balochi reference tracks (no TTS)', (() => {
+  check('v8.27 audio: Hindi Madhur Wingo+1500 narration tracks present', (() => {
     const v = [
-      ['login-voice.mp3', 461645],
-      ['main-voice.mp3',  181194],
-      ['lock-voice.mp3',  557776]
+      ['login-voice.mp3', 540000],
+      ['main-voice.mp3',  134496],
+      ['lock-voice.mp3',  493776]
     ];
     return v.every(([name, size]) => fs.existsSync(SKY + '/voice/' + name) &&
                                      fs.statSync(SKY + '/voice/' + name).size === size);
