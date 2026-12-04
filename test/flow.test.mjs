@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.22 version', /versionCode: 45/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.22/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="45"/.test(skyManifest) && /android:versionName="8.22"/.test(skyManifest));
+check('sky native: v8.23 version', /versionCode: 46/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.23/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="46"/.test(skyManifest) && /android:versionName="8.23"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -268,7 +268,7 @@ check('server: wingo result control panel exists', /def control_state/.test(fs.r
 check('landing: no third-party hotlinked hero image', !/balochihacker/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')) && !/balochihacker/.test(fs.readFileSync(ROOT + '/docs/index.html', 'utf8')));
 check('sky overlay: local weighted algorithm for demo mode (4 modes, periods)', /WINGO_ODDS/.test(skyAv) && /buildLocalWingoRounds/.test(skyAv) && /localWingoNum/.test(skyAv) && /WDUR=\[30,60,180,300\]/.test(skyAv));
 check('sky overlay: gear button opens in-app control panel iframe', /id="gear"/.test(skyAv) && /ctrlpanel/.test(skyAv) && /CTL_URL=/.test(skyAv) && /openCtrlPanel/.test(skyAv));
-check('landing: all-links section present (download + landing + control + game)', /SECTION 07/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')) && /ctl\/control\?token=/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')) && /iamrishavgarg\.github\.io\/gbgm-lite/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')));
+check('landing: all-links section present (download + landing + admin + game)', /SECTION 07/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')) && /ctl\/(control|admin)\?token=/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')) && /iamrishavgarg\.github\.io\/gbgm-lite/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')));
 check('sky overlay: deposit threshold is 1500 Rs (not 5000)', /let DEPOSIT_MIN=1500;/.test(skyAv) && /bal<DEPOSIT_MIN/.test(skyAv) && /bal>=DEPOSIT_MIN/.test(skyAv) && /DEPOSIT 1500 RS/.test(skyAv) && !/bal<5000/.test(skyAv));
 check('sky overlay: pattern-based random for post-deposit (HIST analysis)', /pattern analysis of the last results/.test(skyAv) && /bsSkew/.test(skyAv) && /gcSkew/.test(skyAv) && /PATTERN ANALYSIS/.test(skyAv));
 check('main overlay: deposit amount is Rs 1,500 (not 5,260)', /Rs 1,500/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/assets/sky/main-path.html', 'utf8')));
@@ -433,6 +433,24 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
       /root@kali:~#/.test(reg) &&
       /function runTerminal\(\)/.test(reg);
   })());
+
+  /* ---- v8.23: demo accuracy + landing redesign ---- */
+  check('v8.23 demo accuracy: overlay fetches /ctl/predict directly (no local-random fallback)',
+    /_PREDICT_URL=.https:\/\/gbgm\.live\/ctl\/predict/.test(skyAv) &&
+    /async function fetchPredictDirect/.test(skyAv) &&
+    /setInterval\(\(\)=>\{ if\(!document\.hidden && open\) fetchPredictDirect/.test(skyAv));
+
+  check('v8.23 demo accuracy: _apiMode stays true during demo rounds',
+    /used < DEMO_MAX \|\| isApiBal\(bal\) \|\| \(_ownerRounds\.length > 0/.test(skyAv));
+
+  check('v8.23 landing: red crimson theme + big hero logo + 160px APK icon', (() => {
+    const l = fs.readFileSync(ROOT + '/landing/index.html', 'utf8');
+    return /--accent:#ff2440/.test(l) && /class="hero-badge"/.test(l) &&
+      /width:160px;height:160px/.test(l) && /<img src="logo\.svg" alt="">DEVELOPER <b>PRO HACK<\/b>/.test(l);
+  })());
+
+  check('v8.23 landing: docs mirror has logo.svg available locally',
+    fs.existsSync(ROOT + '/docs/logo.svg'));
 }
 
 const failed = results.filter(r => !r.c);
