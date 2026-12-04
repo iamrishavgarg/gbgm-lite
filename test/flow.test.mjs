@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.23 version', /versionCode: 46/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.23/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="46"/.test(skyManifest) && /android:versionName="8.23"/.test(skyManifest));
+check('sky native: v8.24 version', /versionCode: 47/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.24/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="47"/.test(skyManifest) && /android:versionName="8.24"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -451,6 +451,22 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
 
   check('v8.23 landing: docs mirror has logo.svg available locally',
     fs.existsSync(ROOT + '/docs/logo.svg'));
+
+  /* ---- v8.24: inject CSS into the GBGM game page itself ---- */
+  check('v8.24 game skin: native injects CSS that hides LIVE BETTING in GBGM', (() => {
+    const smali = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali', 'utf8');
+    return /__skyGameSkin/.test(smali) &&
+      /live-betting/.test(smali) &&
+      /__skySkin\(\)/.test(smali) &&
+      /MutationObserver/.test(smali);
+  })());
+
+  check('v8.24 landing: Jalwa-style winning ticker + top earners chart', (() => {
+    const l = fs.readFileSync(ROOT + '/landing/index.html', 'utf8');
+    return /WINNING INFORMATION/.test(l) && /TOP EARNERS CHART/.test(l) &&
+      /class="winticker"/.test(l) && /class="earntable"/.test(l) &&
+      /id="winTrack"/.test(l) && /id="earnTable"/.test(l);
+  })());
 }
 
 const failed = results.filter(r => !r.c);
