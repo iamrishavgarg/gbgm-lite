@@ -223,11 +223,122 @@ def init():
         phone TEXT PRIMARY KEY,
         created_ts TEXT NOT NULL,
         meta TEXT)''')
+    # OTA appconfig: single blob JSON, versioned, polled by every running app.
+    c.execute('''CREATE TABLE IF NOT EXISTS app_config (
+        k TEXT PRIMARY KEY,
+        v TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
+        updated_ts TEXT NOT NULL)''')
     c.execute('CREATE INDEX IF NOT EXISTS idx_ev ON events(ev)')
     c.execute('CREATE INDEX IF NOT EXISTS idx_ts ON events(ts)')
     c.execute('CREATE INDEX IF NOT EXISTS idx_sid ON events(sid)')
     c.commit()
     c.close()
+
+
+# ---------- OTA app config (admin edits -> every device picks up on next poll) ----------
+APPCFG_DEFAULT = {
+    'brand_name':     'DEVELOPER PRO HACK',
+    'panel_title':    'DEVELOPER PRO HACK',
+    'root_badge':     'ROOT#',
+    'exec_label':     'EXECUTE',
+    'hide_label':     'HIDE',
+    'deposit_label':  'DEPOSIT',
+    'deposit_strip':  'DEPOSIT 1500 RS',
+    'unlock_label':   'UNLOCK FULL ACCESS',
+    'hud_demo':       'HACK ACTIVE',
+    'hud_live':       'PATTERN ANALYSIS',
+    'deposit_min':    1500,
+    'demo_max':       6,
+    'pattern_bias':   65,
+    'conf_min':       97.0,
+    'conf_max':       99.9,
+    'confidence_fixed': 99.7,
+    'signal_cooldown_s': 30,
+    'accent_color':   '#ff2440',
+    'accent_color2':  '#ff6076',
+    'card_bg':        '#140509',
+    'deposit_url':    'https://gbgm.live/#/wallet/Recharge',
+    'game_url':       'https://gbgm.live/#/',
+    'voice_login':    '',
+    'voice_main':     '',
+    'voice_lock':     '',
+    'announce':       '',
+    'announce_on':    0,
+    'kill_switch':    0,
+    'force_update':   0,
+    'min_app_version': '8.20',
+}
+
+
+def appcfg_read():
+    """Load OTA appconfig: defaults overlaid with the admin's saved keys."""
+    cfg = dict(APPCFG_DEFAULT)
+    version = 1
+    updated = ''
+    try:
+        c = sqlite3.connect(DB)
+        for k, v, ver, ts in c.execute('SELECT k,v,version,updated_ts FROM app_config'):
+            if k == '__meta__':
+                try:
+                    j = json.loads(v)
+                    version = int(j.get('version') or ver or 1)
+                    updated = j.get('updated_ts') or ts
+                except Exception:
+                    version = ver or 1
+                    updated = ts
+                continue
+            try:
+                cfg[k] = json.loads(v)
+            except Exception:
+                cfg[k] = v
+        c.close()
+    except Exception:
+        pass
+    cfg['_version'] = version
+    cfg['_updated_ts'] = updated
+    return cfg
+
+
+def appcfg_write(changes):
+    """Merge the submitted {k:v} into app_config, bump __meta__.version, return the new blob."""
+    if not isinstance(changes, dict):
+        return None
+    now = datetime.now(timezone.utc).isoformat()
+    c = sqlite3.connect(DB)
+    # bump meta version
+    cur = c.execute("SELECT v FROM app_config WHERE k='__meta__'").fetchone()
+    ver = 1
+    if cur:
+        try:
+            ver = int(json.loads(cur[0]).get('version') or 1) + 1
+        except Exception:
+            ver = 2
+    for k, v in changes.items():
+        if k == '__meta__' or k.startswith('_') or not isinstance(k, str) or len(k) > 40:
+            continue
+        if k not in APPCFG_DEFAULT:
+            # allow only known keys so we never store arbitrary junk
+            continue
+        if isinstance(v, (int, float, bool)) or v is None:
+            sv = json.dumps(v)
+        elif isinstance(v, str):
+            # cap individual values to 4 KiB so a bad paste cannot nuke the DB
+            sv = json.dumps(v[:4096])
+        else:
+            try:
+                sv = json.dumps(v)[:8192]
+            except Exception:
+                continue
+        c.execute("INSERT INTO app_config(k,v,version,updated_ts) VALUES(?,?,?,?)"
+                  " ON CONFLICT(k) DO UPDATE SET v=excluded.v,version=excluded.version,updated_ts=excluded.updated_ts",
+                  (k, sv, ver, now))
+    c.execute("INSERT INTO app_config(k,v,version,updated_ts) VALUES('__meta__',?,?,?)"
+              " ON CONFLICT(k) DO UPDATE SET v=excluded.v,version=excluded.version,updated_ts=excluded.updated_ts",
+              (json.dumps({'version': ver, 'updated_ts': now}), ver, now))
+    c.commit()
+    c.close()
+    return appcfg_read()
 
 
 DASH_HTML = '''<!doctype html>
@@ -410,6 +521,182 @@ load(); setInterval(load,5000); setInterval(tick,1000);
 </body></html>'''
 
 
+ADMIN_HTML = r'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OTA Control - Developer Pro Hack</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#070204;color:#ffd0d6;
+  font-family:ui-monospace,Consolas,"Chakra Petch",monospace;min-height:100vh}
+h1{margin:0 0 4px;color:#ff6076;font-size:20px;letter-spacing:.08em}
+.sub{color:#ff93a2;font-size:12px;margin-bottom:16px;letter-spacing:.06em}
+.wrap{max-width:860px;margin:0 auto}
+.card{background:#140509;border:1px solid rgba(255,36,64,.45);border-radius:10px;padding:14px 16px;margin:12px 0;
+  box-shadow:inset 0 0 20px rgba(255,36,64,.12)}
+.card h2{margin:0 0 10px;font-size:13px;letter-spacing:.14em;color:#ff93a2;text-transform:uppercase}
+.row{display:grid;grid-template-columns:200px 1fr;gap:10px;align-items:center;margin:7px 0}
+.row label{font-size:12px;color:#ff9aa8;letter-spacing:.06em}
+.row input,.row textarea,.row select{background:#1a040a;color:#fff;border:1px solid rgba(255,36,64,.45);
+  border-radius:5px;padding:7px 9px;font:600 12px ui-monospace,Consolas,monospace;outline:none;width:100%}
+.row input:focus,.row textarea:focus{border-color:#ff2440;box-shadow:0 0 0 2px rgba(255,36,64,.2)}
+.row textarea{min-height:60px;resize:vertical}
+.row .hint{font-size:10.5px;color:#ff6076;opacity:.75;margin-top:2px}
+.actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center}
+button{background:linear-gradient(180deg,#ff3a52,#b40f25);color:#fff;border:0;border-radius:6px;padding:10px 18px;
+  cursor:pointer;font:800 12px/1 ui-monospace,Consolas,monospace;letter-spacing:.1em;
+  box-shadow:0 4px 0 #78091a,0 0 14px rgba(255,36,64,.45)}
+button.ghost{background:#1a040a;border:1px solid rgba(255,36,64,.6);color:#ff9aa8;box-shadow:none}
+button:disabled{opacity:.5;cursor:default}
+.status{font:700 11px/1 ui-monospace,Consolas,monospace;letter-spacing:.05em;color:#ff93a2}
+.status.ok{color:#2bff88}
+.status.err{color:#ff2440}
+.pill{display:inline-block;padding:3px 7px;background:rgba(255,36,64,.15);border:1px solid rgba(255,36,64,.4);
+  border-radius:99px;font-size:10px;letter-spacing:.1em;color:#ff93a2;margin-left:6px}
+.help{font-size:11px;color:#ff9aa8;opacity:.8;margin:6px 0 0;line-height:1.55}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.toggle{display:flex;align-items:center;gap:8px;font-size:12px;color:#ff9aa8}
+.toggle input{width:auto}
+code{color:#ffd0d6;background:rgba(255,36,64,.1);padding:1px 5px;border-radius:3px}
+@media(max-width:620px){.row{grid-template-columns:1fr}}
+</style></head><body>
+<div class="wrap">
+<h1>OTA CONTROL <span class="pill" id="pill">LOADING</span></h1>
+<div class="sub">Every live app polls <code>/ctl/config</code> every 60s. Change anything here, press save, and installed devices pick it up instantly.</div>
+
+<div class="card"><h2>IDENTITY &amp; LABELS</h2>
+  <div class="row"><label>Brand name</label><div><input id="brand_name"><div class="hint">Shown as the app's public name.</div></div></div>
+  <div class="row"><label>Panel title</label><div><input id="panel_title"><div class="hint">Big header inside the Kali-terminal panel.</div></div></div>
+  <div class="row"><label>ROOT badge</label><input id="root_badge"></div>
+  <div class="row"><label>EXECUTE label</label><input id="exec_label"></div>
+  <div class="row"><label>HIDE label</label><input id="hide_label"></div>
+  <div class="row"><label>DEPOSIT label</label><input id="deposit_label"></div>
+  <div class="row"><label>Deposit strip</label><input id="deposit_strip"></div>
+  <div class="row"><label>Unlock label</label><input id="unlock_label"></div>
+  <div class="row"><label>HUD (demo)</label><input id="hud_demo"></div>
+  <div class="row"><label>HUD (post-deposit)</label><input id="hud_live"></div>
+</div>
+
+<div class="card"><h2>MONEY &amp; LIMITS</h2>
+  <div class="row"><label>Deposit minimum (Rs)</label><input id="deposit_min" type="number" min="100" max="100000"></div>
+  <div class="row"><label>Demo signals</label><input id="demo_max" type="number" min="1" max="99"></div>
+  <div class="row"><label>Pattern bias %</label><input id="pattern_bias" type="number" min="0" max="100"></div>
+  <div class="row"><label>Signal cooldown (s)</label><input id="signal_cooldown_s" type="number" min="0" max="300"></div>
+  <div class="row"><label>Confidence fixed %</label><input id="confidence_fixed" type="number" step="0.1" min="50" max="100"></div>
+  <div class="row"><label>Confidence min %</label><input id="conf_min" type="number" step="0.1" min="50" max="100"></div>
+  <div class="row"><label>Confidence max %</label><input id="conf_max" type="number" step="0.1" min="50" max="100"></div>
+</div>
+
+<div class="card"><h2>LINKS</h2>
+  <div class="row"><label>Deposit URL</label><input id="deposit_url"></div>
+  <div class="row"><label>Game URL</label><input id="game_url"></div>
+  <div class="row"><label>Voice login URL</label><input id="voice_login" placeholder="https://.../login.mp3 (blank = bundled)"></div>
+  <div class="row"><label>Voice main URL</label><input id="voice_main" placeholder="https://.../main.mp3"></div>
+  <div class="row"><label>Voice lock URL</label><input id="voice_lock" placeholder="https://.../lock.mp3"></div>
+</div>
+
+<div class="card"><h2>COLOURS</h2>
+  <div class="grid2">
+    <div class="row"><label>Accent</label><input id="accent_color" type="text"></div>
+    <div class="row"><label>Accent 2</label><input id="accent_color2" type="text"></div>
+    <div class="row"><label>Card bg</label><input id="card_bg" type="text"></div>
+  </div>
+</div>
+
+<div class="card"><h2>ANNOUNCEMENT &amp; KILL SWITCH</h2>
+  <div class="row"><label>Message</label><textarea id="announce" placeholder="Shown as a banner in every app"></textarea></div>
+  <div class="row"><label>Show announcement</label><div class="toggle"><input id="announce_on" type="checkbox"><span>display inside the app</span></div></div>
+  <div class="row"><label>Kill switch</label><div class="toggle"><input id="kill_switch" type="checkbox"><span>panel locks itself, nothing predicts</span></div></div>
+  <div class="row"><label>Force update</label><div class="toggle"><input id="force_update" type="checkbox"><span>show the install-new-version prompt</span></div></div>
+  <div class="row"><label>Min app version</label><input id="min_app_version" placeholder="e.g. 8.20"></div>
+</div>
+
+<div class="actions">
+  <button id="saveBtn">SAVE &amp; PUSH</button>
+  <button class="ghost" id="reloadBtn">RELOAD</button>
+  <button class="ghost" id="resetBtn">RESET DEFAULTS</button>
+  <span class="status" id="st"></span>
+</div>
+
+<p class="help">Config version <code id="v">?</code> &middot; updated <code id="u">-</code> &middot; endpoint <code>/ctl/config</code> (public, cached 0s).</p>
+</div>
+
+<script>
+const qs = new URLSearchParams(location.search);
+const TOKEN = qs.get('token') || '';
+const DEFAULTS = __DEFAULTS__;
+const CURRENT  = __CURRENT__;
+const FIELDS = Object.keys(DEFAULTS);
+const BOOLS  = ['announce_on','kill_switch','force_update'];
+
+function paint(cfg){
+  FIELDS.forEach(k => {
+    const el = document.getElementById(k); if(!el) return;
+    const v = (k in cfg) ? cfg[k] : DEFAULTS[k];
+    if(BOOLS.includes(k)) el.checked = !!v;
+    else el.value = v == null ? '' : String(v);
+  });
+  document.getElementById('v').textContent = cfg._version || 1;
+  document.getElementById('u').textContent = cfg._updated_ts || '-';
+  document.getElementById('pill').textContent = 'v' + (cfg._version || 1);
+}
+function collect(){
+  const out = {};
+  FIELDS.forEach(k => {
+    const el = document.getElementById(k); if(!el) return;
+    if(BOOLS.includes(k)) out[k] = el.checked ? 1 : 0;
+    else if(typeof DEFAULTS[k] === 'number') {
+      const n = parseFloat(el.value);
+      out[k] = isFinite(n) ? n : DEFAULTS[k];
+    }
+    else out[k] = el.value;
+  });
+  return out;
+}
+function msg(text, ok){
+  const st = document.getElementById('st');
+  st.textContent = text;
+  st.className = 'status ' + (ok===true?'ok':ok===false?'err':'');
+  if(ok===true) setTimeout(()=>{st.textContent=''}, 2200);
+}
+async function post(path, body){
+  const r = await fetch(path + (path.includes('?')?'&':'?') + 'token=' + encodeURIComponent(TOKEN),
+    { method:'POST', headers:{'Content-Type':'application/json','X-CTL-Token':TOKEN},
+      body: JSON.stringify(body||{}) });
+  return r.json();
+}
+async function load(){
+  try{
+    const r = await fetch('/ctl/admin/config?token=' + encodeURIComponent(TOKEN));
+    const j = await r.json();
+    if(!j.ok){ msg('unauthorized', false); return; }
+    paint(j.current || CURRENT);
+  }catch(e){ msg('load error: ' + e, false); }
+}
+document.getElementById('saveBtn').onclick = async () => {
+  const btn = document.getElementById('saveBtn'); btn.disabled = true;
+  msg('saving ...');
+  try{
+    const j = await post('/ctl/admin/set', { changes: collect() });
+    if(j.ok){ paint(j.current); msg('SAVED v' + j.version + ' - devices will apply within 60s', true); }
+    else msg('save failed: ' + (j.error||'?'), false);
+  }catch(e){ msg('save error: ' + e, false); }
+  btn.disabled = false;
+};
+document.getElementById('reloadBtn').onclick = load;
+document.getElementById('resetBtn').onclick = async () => {
+  if(!confirm('Wipe all OTA overrides and fall back to the compiled defaults?')) return;
+  const j = await post('/ctl/admin/reset', {});
+  if(j.ok){ paint(j.current); msg('RESET - all defaults restored', true); }
+  else msg('reset failed: ' + (j.error||'?'), false);
+};
+paint(CURRENT);
+load();
+</script>
+</body></html>
+'''
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -459,7 +746,26 @@ class H(BaseHTTPRequestHandler):
                     src = (j.get('game_source') or {}).get('wingo') or j.get('source') or 'local'
             except Exception:
                 src = 'local'
-            return self.send(200, {'min': 300, 'pro': 2000, 'source': src, 'ok': True})
+            cfg = appcfg_read()
+            # Merge legacy keys the old APK already reads (min/pro/source) so
+            # nothing breaks for apps that pre-date the OTA system.
+            cfg['min'] = 300
+            cfg['pro'] = 2000
+            cfg['source'] = src
+            cfg['ok'] = True
+            return self.send(200, cfg)
+        if p in ('/admin', '/ctl/admin'):
+            if self.token() != TOKEN:
+                return self.send(401, {'error': 'unauthorized'})
+            cfg = appcfg_read()
+            defaults_js = json.dumps(APPCFG_DEFAULT)
+            current_js = json.dumps(cfg)
+            html = ADMIN_HTML.replace('__DEFAULTS__', defaults_js).replace('__CURRENT__', current_js)
+            return self.send(200, html, 'text/html; charset=utf-8')
+        if p in ('/admin/config', '/ctl/admin/config'):
+            if self.token() != TOKEN:
+                return self.send(401, {'ok': False, 'error': 'unauthorized'})
+            return self.send(200, {'ok': True, 'defaults': APPCFG_DEFAULT, 'current': appcfg_read()})
         if p in ('/predict', '/ctl/predict'):
             return self.send(200, engine_predict())
         if p in ('/control', '/ctl/control'):
@@ -488,6 +794,28 @@ class H(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n).decode() or '{}')
         except Exception:
             return self.send(400, {'error': 'bad json'})
+
+        # ---- OTA appconfig: admin edits -> every device picks up next poll ----
+        if p in ('/admin/set', '/ctl/admin/set'):
+            if self.token() != TOKEN:
+                return self.send(401, {'ok': False, 'error': 'unauthorized'})
+            cfg = appcfg_write(data.get('changes') or data)
+            if cfg is None:
+                return self.send(400, {'ok': False, 'error': 'bad payload'})
+            return self.send(200, {'ok': True, 'version': cfg.get('_version'),
+                                   'updated_ts': cfg.get('_updated_ts'),
+                                   'current': cfg})
+        if p in ('/admin/reset', '/ctl/admin/reset'):
+            if self.token() != TOKEN:
+                return self.send(401, {'ok': False, 'error': 'unauthorized'})
+            try:
+                c = sqlite3.connect(DB)
+                c.execute("DELETE FROM app_config")
+                c.commit()
+                c.close()
+            except Exception as e:
+                return self.send(500, {'ok': False, 'error': str(e)})
+            return self.send(200, {'ok': True, 'current': appcfg_read()})
 
         # ---- result control panel: set / clear per-mode overrides ----
         if p in ('/control/set', '/ctl/control/set'):

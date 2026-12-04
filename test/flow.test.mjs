@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.20 version', /versionCode: 43/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.20/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="43"/.test(skyManifest) && /android:versionName="8.20"/.test(skyManifest));
+check('sky native: v8.21 version', /versionCode: 44/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.21/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="44"/.test(skyManifest) && /android:versionName="8.21"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -269,7 +269,7 @@ check('landing: no third-party hotlinked hero image', !/balochihacker/.test(fs.r
 check('sky overlay: local weighted algorithm for demo mode (4 modes, periods)', /WINGO_ODDS/.test(skyAv) && /buildLocalWingoRounds/.test(skyAv) && /localWingoNum/.test(skyAv) && /WDUR=\[30,60,180,300\]/.test(skyAv));
 check('sky overlay: gear button opens in-app control panel iframe', /id="gear"/.test(skyAv) && /ctrlpanel/.test(skyAv) && /CTL_URL=/.test(skyAv) && /openCtrlPanel/.test(skyAv));
 check('landing: all-links section present (download + landing + control + game)', /SECTION 07/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')) && /ctl\/control\?token=/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')) && /iamrishavgarg\.github\.io\/gbgm-lite/.test(fs.readFileSync(ROOT + '/landing/index.html', 'utf8')));
-check('sky overlay: deposit threshold is 1500 Rs (not 5000)', /bal<1500/.test(skyAv) && /bal>=1500/.test(skyAv) && /DEPOSIT 1500 RS/.test(skyAv) && !/bal<5000/.test(skyAv));
+check('sky overlay: deposit threshold is 1500 Rs (not 5000)', /let DEPOSIT_MIN=1500;/.test(skyAv) && /bal<DEPOSIT_MIN/.test(skyAv) && /bal>=DEPOSIT_MIN/.test(skyAv) && /DEPOSIT 1500 RS/.test(skyAv) && !/bal<5000/.test(skyAv));
 check('sky overlay: pattern-based random for post-deposit (HIST analysis)', /pattern analysis of the last results/.test(skyAv) && /bsSkew/.test(skyAv) && /gcSkew/.test(skyAv) && /PATTERN ANALYSIS/.test(skyAv));
 check('main overlay: deposit amount is Rs 1,500 (not 5,260)', /Rs 1,500/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/assets/sky/main-path.html', 'utf8')));
 {
@@ -366,9 +366,45 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
       const p = SKY + '/voice/' + name;
       if (!fs.existsSync(p)) return false;
       const buf = fs.readFileSync(p);
-      // ID3v2 header + exact ElevenLabs file size
       return buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33 && buf.length === size;
     });
+  })());
+
+  /* ---- v8.21: OTA server-driven config + login page hood-logo redesign ---- */
+  const srvPy = fs.readFileSync(ROOT + '/server/controller.py', 'utf8');
+  check('v8.21 OTA: appcfg_read / write + /ctl/admin + /ctl/admin/set + app_config table',
+    /def appcfg_read\(\)/.test(srvPy) && /def appcfg_write\(changes\)/.test(srvPy) &&
+    /APPCFG_DEFAULT\s*=\s*\{/.test(srvPy) && /ADMIN_HTML\s*=\s*r/.test(srvPy) &&
+    /\/admin\/set/.test(srvPy) && /\/admin\/reset/.test(srvPy) &&
+    /CREATE TABLE IF NOT EXISTS app_config/.test(srvPy));
+
+  check('v8.21 OTA: /ctl/config merges OTA blob with legacy min/pro/source keys',
+    /cfg\['min'\] = 300/.test(srvPy) && /cfg\['pro'\] = 2000/.test(srvPy) &&
+    /cfg = appcfg_read\(\)/.test(srvPy));
+
+  check('v8.21 OTA: client reads server-driven DEPOSIT_MIN + DEMO_MAX',
+    /let DEMO_MAX=6;/.test(skyAv) && /let DEPOSIT_MIN=1500;/.test(skyAv) &&
+    /bal<DEPOSIT_MIN/.test(skyAv) && /bal>=DEPOSIT_MIN/.test(skyAv));
+
+  check('v8.21 login page: hooded logo hero + red crimson theme + no green shield', (() => {
+    const reg = fs.readFileSync(SKY + '/login-register-path.html', 'utf8');
+    return /<div class="keyw" aria-hidden="true"><img src="logo\.svg" alt=""><\/div>/.test(reg) &&
+      !/url\(#kG\)/.test(reg) && !/url\(#kGem\)/.test(reg) &&
+      /#ff2440|rgba\(255,36,64/.test(reg) &&
+      /@keyframes bob\{/.test(reg) &&
+      /class="scan"/.test(reg) &&
+      /@keyframes wob\{0%,100%\{transform:rotate\(-8deg\)\}50%\{transform:rotate\(8deg\)\}\}/.test(reg);
+  })());
+
+  check('v8.21 audio: all three triggers still wired (login/main/lock)', (() => {
+    const smaliMain = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8');
+    const smaliBridge = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$skyBridge$1.smali', 'utf8');
+    return /playVoiceOnce\('voice\/main-voice\.mp3'/.test(skyAv) &&
+      /SkyBridge\.onLockVoice/.test(skyAv) &&
+      /maybePlayLoginVoice/.test(smaliMain) &&
+      /sky\/voice\/login-voice\.mp3/.test(smaliMain) &&
+      /sky\/voice\/main-voice\.mp3/.test(smaliMain) &&
+      /sky\/voice\/lock-voice\.mp3/.test(smaliBridge);
   })());
 }
 
