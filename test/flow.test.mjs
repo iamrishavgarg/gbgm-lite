@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.25 version', /versionCode: 48/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.25/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="48"/.test(skyManifest) && /android:versionName="8.25"/.test(skyManifest));
+check('sky native: v8.26 version', /versionCode: 49/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.26/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="49"/.test(skyManifest) && /android:versionName="8.26"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -356,11 +356,11 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
   check('v8.19 fix: doLock reference bug replaced with lockNow(...)',
     !/doLock\(true\)/.test(skyAv) && /lockNow\(used,0,true\)/.test(skyAv));
 
-  check('v8.20 voice: ElevenLabs Arpit (deep Hindi male) tracks installed (128 kbps mono MP3)', (() => {
+  check('v8.20 voice: Balochi reference original audio restored (not TTS) (128 kbps mono MP3)', (() => {
     const v = [
-      ['login-voice.mp3', 852019],
-      ['main-voice.mp3',  110977],
-      ['lock-voice.mp3',  832793]
+      ['login-voice.mp3', 461645],
+      ['main-voice.mp3',  181194],
+      ['lock-voice.mp3',  557776]
     ];
     return v.every(([name, size]) => {
       const p = SKY + '/voice/' + name;
@@ -480,6 +480,30 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
   check('v8.25 landing: Jalwa winning ticker + top earners removed',
     !/id="winTrack"/.test(fs.readFileSync(ROOT + '/landing/index.html','utf8')) &&
     !/id="earnTable"/.test(fs.readFileSync(ROOT + '/landing/index.html','utf8')));
+
+  /* ---- v8.26: board follows scroll, live result speed, big game icons ---- */
+  check('v8.26 board sync: native forwards game scroll to overlay',
+    /public final scroll\(FF\)V/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupOverlayWebView$2.smali','utf8')) &&
+    /OverlayHit\.scroll\(dx,dy\)/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali','utf8')) &&
+    /window\.__skyBoardScroll = function\(dx, dy\)/.test(skyAv));
+
+  check('v8.26 live: direct /ctl/predict polls every 1.2s with 1.5s freshness',
+    /_ownerLastOk>1500/.test(skyAv) &&
+    /fetchPredictDirect\(\); \},1200\)/.test(skyAv));
+
+  check('v8.26 game: large rounded icons injected into GBGM page',
+    /min-width:56px!important;min-height:56px!important/.test(
+      fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali','utf8')));
+
+  check('v8.26 audio: original Balochi reference tracks (no TTS)', (() => {
+    const v = [
+      ['login-voice.mp3', 461645],
+      ['main-voice.mp3',  181194],
+      ['lock-voice.mp3',  557776]
+    ];
+    return v.every(([name, size]) => fs.existsSync(SKY + '/voice/' + name) &&
+                                     fs.statSync(SKY + '/voice/' + name).size === size);
+  })());
 
   
 }
