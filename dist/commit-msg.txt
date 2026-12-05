@@ -1,0 +1,21 @@
+v8.29: fix App not installed - unique provider authority + permission
+
+v8.28 ne manifest ka package rename kiya tha lekin do internal
+identifiers purane com.skypaths.app prefix par rah gaye the:
+
+- provider authorities = com.skypaths.app.androidx-startup
+- permission name      = com.skypaths.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+
+Agar phone par koi purana build (v8.26/v8.27 wala com.skypaths.app)
+installed hota, toh new APK yeh authority/permission re-declare nahi
+kar pata, aur installer 'App not installed' bol deta. Ab dono ko
+naye package prefix par rename kar diya:
+
+- com.developerprohack.proapp.androidx-startup
+- com.developerprohack.proapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+
+Bump: versionCode 52 / versionName 8.29.
+flow.test.mjs: sky-native check updated for v8.29 package + authority + permission.
+Landing + docs: v8.29 + direct APK link.
+
+SHA256 EC9C487DC4C7B5CC1B00865D79C888B884FE911BB056E7E4B0AB820F261F9DAB
