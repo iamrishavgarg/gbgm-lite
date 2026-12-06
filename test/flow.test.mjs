@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.32 overlay-on-every-screen + voice cleanup', /versionCode: 55/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.32/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.developerprohack\.proapp/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="55"/.test(skyManifest) && /android:versionName="8.32"/.test(skyManifest) && /com\.developerprohack\.proapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.developerprohack\.proapp\.androidx-startup"/.test(skyManifest) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('sky native: v8.33 Badsha green theme + Urdu voice', /versionCode: 56/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.33/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.developerprohack\.proapp/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="56"/.test(skyManifest) && /android:versionName="8.33"/.test(skyManifest) && /com\.developerprohack\.proapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.developerprohack\.proapp\.androidx-startup"/.test(skyManifest) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -356,11 +356,11 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
   check('v8.19 fix: doLock reference bug replaced with lockNow(...)',
     !/doLock\(true\)/.test(skyAv) && /lockNow\(used,0,true\)/.test(skyAv));
 
-  check('v8.28 voice: Hindi Madhur Wingo/1500, three distinct styles (raw MPEG)', (() => {
+  check('v8.33 voice: Balochi-style Urdu Wingo/1500 narration (ur-PK-AsadNeural)', (() => {
     const v = [
-      ['login-voice.mp3', 551664],
-      ['main-voice.mp3',  128160],
-      ['lock-voice.mp3',  515520]
+      ['login-voice.mp3', 185616],
+      ['main-voice.mp3',   85824],
+      ['lock-voice.mp3',  222480]
     ];
     return v.every(([name, size]) => {
       const p = SKY + '/voice/' + name;
@@ -495,21 +495,23 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
     /min-width:56px!important;min-height:56px!important/.test(
       fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali','utf8')));
 
-  check('v8.28 audio: Hindi Madhur Wingo+1500 tracks with distinct tempos', (() => {
+  check('v8.33 audio: Balochi-style Urdu Wingo+1500 tracks present', (() => {
     const v = [
-      ['login-voice.mp3', 551664],
-      ['main-voice.mp3',  128160],
-      ['lock-voice.mp3',  515520]
+      ['login-voice.mp3', 185616],
+      ['main-voice.mp3',   85824],
+      ['lock-voice.mp3',  222480]
     ];
     return v.every(([name, size]) => fs.existsSync(SKY + '/voice/' + name) &&
                                      fs.statSync(SKY + '/voice/' + name).size === size);
   })());
 
-  check('v8.32 popups: Welcome / Deposit modal + closing toast + activity log present',
+  check('v8.33 popups: Welcome / Deposit modal + closing toast + activity log + Badsha green theme',
     /id="hkWelcome"/.test(skyAv) && /id="hkDeposit"/.test(skyAv) && /id="hkToast"/.test(skyAv) &&
     /id="hkLog"/.test(skyAv) && /class="hklog"/.test(skyAv) && /DEVELOPER PRO HACK/.test(skyAv) &&
     /UNLOCK FULL ACCESS/.test(skyAv) && /ACTIVITY LOG/.test(skyAv) &&
-    /function logPush\(text, kind\)/.test(skyAv));
+    /function logPush\(text, kind\)/.test(skyAv) &&
+    /v8\.33 BADSHA GREEN POPUP OVERRIDE/.test(skyAv) &&
+    /v8\.33 BADSHA-STYLE GREEN OVERRIDE/.test(skyAv));
 
   check('v8.32 popups: activity log wiring + no blocking signal modal + no execute voice',
     /function noteSignal\(sig\)/.test(skyAv) &&
