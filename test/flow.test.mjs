@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.29 fresh install (new package + renamed authority + permission)', /versionCode: 52/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.29/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.developerprohack\.proapp/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="52"/.test(skyManifest) && /android:versionName="8.29"/.test(skyManifest) && /com\.developerprohack\.proapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.developerprohack\.proapp\.androidx-startup"/.test(skyManifest));
+check('sky native: v8.30 fresh install + hack popups', /versionCode: 53/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.30/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.developerprohack\.proapp/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="53"/.test(skyManifest) && /android:versionName="8.30"/.test(skyManifest) && /com\.developerprohack\.proapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.developerprohack\.proapp\.androidx-startup"/.test(skyManifest));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -506,6 +506,18 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
     return v.every(([name, size]) => fs.existsSync(SKY + '/voice/' + name) &&
                                      fs.statSync(SKY + '/voice/' + name).size === size);
   })());
+
+  check('v8.30 popups: Welcome / Signal / Deposit modals + closing toast present',
+    /id="hkWelcome"/.test(skyAv) && /id="hkSignal"/.test(skyAv) && /id="hkDeposit"/.test(skyAv) &&
+    /id="hkToast"/.test(skyAv) && /class="hkpop"/.test(skyAv) &&
+    /DEVELOPER PRO HACK/.test(skyAv) && /SIGNAL LOCKED/.test(skyAv) && /UNLOCK FULL ACCESS/.test(skyAv) &&
+    /window\.__hkShowSignal\s*=\s*showSignalPopup/.test(skyAv));
+
+  check('v8.30 popups: signal popup wiring + deposit lock watcher',
+    /function showSignalPopup\(sig\)/.test(skyAv) &&
+    /msg && msg\.type==='signal'/.test(skyAv) &&
+    /armLockWatcher/.test(skyAv) &&
+    /PLACE YOUR BET NOW/.test(skyAv));
 
   
 }
