@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.31 overlay on every screen (login/register/wingo)', /versionCode: 54/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.31/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.developerprohack\.proapp/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="54"/.test(skyManifest) && /android:versionName="8.31"/.test(skyManifest) && /com\.developerprohack\.proapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.developerprohack\.proapp\.androidx-startup"/.test(skyManifest) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('sky native: v8.32 overlay-on-every-screen + voice cleanup', /versionCode: 55/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.32/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.developerprohack\.proapp/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="55"/.test(skyManifest) && /android:versionName="8.32"/.test(skyManifest) && /com\.developerprohack\.proapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.developerprohack\.proapp\.androidx-startup"/.test(skyManifest) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -398,35 +398,33 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
       /@keyframes wob\{0%,100%\{transform:rotate\(-8deg\)\}50%\{transform:rotate\(8deg\)\}\}/.test(reg);
   })());
 
-  check('v8.21 audio: all three triggers still wired (login/main/lock)', (() => {
+  check('v8.32 audio: native-only trigger for all three voices (no overlay duplication)', (() => {
     const smaliMain = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8');
     const smaliBridge = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$skyBridge$1.smali', 'utf8');
-    return /playVoiceOnce\('voice\/main-voice\.mp3'/.test(skyAv) &&
-      /SkyBridge\.onLockVoice/.test(skyAv) &&
+    return /SkyBridge\.onLockVoice/.test(skyAv) &&
       /maybePlayLoginVoice/.test(smaliMain) &&
       /sky\/voice\/login-voice\.mp3/.test(smaliMain) &&
       /sky\/voice\/main-voice\.mp3/.test(smaliMain) &&
-      /sky\/voice\/lock-voice\.mp3/.test(smaliBridge);
+      /sky\/voice\/lock-voice\.mp3/.test(smaliBridge) &&
+      !/playVoiceOnce\('voice\/main-voice\.mp3'/.test(skyAv) &&
+      !/window\._lockA=new Audio\('voice\/lock-voice\.mp3'\)/.test(skyAv);
   })());
 
-  /* ---- v8.22: WebView audio fallback + hacker terminal on login ---- */
-  check('v8.22 audio fallback: login page plays Hindi login-voice on first gesture', (() => {
+  check('v8.32 audio: login-register-path.html fallback preserved but overlay unused', (() => {
     const reg = fs.readFileSync(SKY + '/login-register-path.html', 'utf8');
     return /function playLoginVoice\(\)/.test(reg) &&
-      /new Audio\('voice\/login-voice\.mp3'\)/.test(reg) &&
-      /\['pointerdown','touchstart','click','keydown'\]\.forEach/.test(reg);
+      /new Audio\('voice\/login-voice\.mp3'\)/.test(reg);
   })());
 
-  check('v8.22 audio fallback: main page plays Hindi main-voice on first gesture', (() => {
+  check('v8.32 audio: main-path.html fallback preserved but overlay unused', (() => {
     const mp = fs.readFileSync(SKY + '/main-path.html', 'utf8');
     return /function playMainVoice\(\)/.test(mp) &&
-      /new Audio\('voice\/main-voice\.mp3'\)/.test(mp) &&
-      /\['pointerdown','touchstart','click'\]\.forEach/.test(mp);
+      /new Audio\('voice\/main-voice\.mp3'\)/.test(mp);
   })());
 
-  check('v8.22 audio fallback: wingo overlay plays dedicated lock Audio on demo lock',
-    /new Audio\('voice\/lock-voice\.mp3'\)/.test(skyAv) &&
-    /window\._lockA/.test(skyAv));
+  check('v8.32 audio: single lock-voice source (native MediaPlayer via SkyBridge)',
+    /window\.SkyBridge&&SkyBridge\.onLockVoice&&SkyBridge\.onLockVoice\(\)/.test(skyAv) &&
+    !/window\._lockA=new Audio\('voice\/lock-voice\.mp3'\)/.test(skyAv));
 
   check('v8.22 login page: hacker typing terminal added (coding-style demo)', (() => {
     const reg = fs.readFileSync(SKY + '/login-register-path.html', 'utf8');
@@ -507,17 +505,19 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
                                      fs.statSync(SKY + '/voice/' + name).size === size);
   })());
 
-  check('v8.30 popups: Welcome / Signal / Deposit modals + closing toast present',
-    /id="hkWelcome"/.test(skyAv) && /id="hkSignal"/.test(skyAv) && /id="hkDeposit"/.test(skyAv) &&
-    /id="hkToast"/.test(skyAv) && /class="hkpop"/.test(skyAv) &&
-    /DEVELOPER PRO HACK/.test(skyAv) && /SIGNAL LOCKED/.test(skyAv) && /UNLOCK FULL ACCESS/.test(skyAv) &&
-    /window\.__hkShowSignal\s*=\s*showSignalPopup/.test(skyAv));
+  check('v8.32 popups: Welcome / Deposit modal + closing toast + activity log present',
+    /id="hkWelcome"/.test(skyAv) && /id="hkDeposit"/.test(skyAv) && /id="hkToast"/.test(skyAv) &&
+    /id="hkLog"/.test(skyAv) && /class="hklog"/.test(skyAv) && /DEVELOPER PRO HACK/.test(skyAv) &&
+    /UNLOCK FULL ACCESS/.test(skyAv) && /ACTIVITY LOG/.test(skyAv) &&
+    /function logPush\(text, kind\)/.test(skyAv));
 
-  check('v8.30 popups: signal popup wiring + deposit lock watcher',
-    /function showSignalPopup\(sig\)/.test(skyAv) &&
+  check('v8.32 popups: activity log wiring + no blocking signal modal + no execute voice',
+    /function noteSignal\(sig\)/.test(skyAv) &&
     /msg && msg\.type==='signal'/.test(skyAv) &&
     /armLockWatcher/.test(skyAv) &&
-    /PLACE YOUR BET NOW/.test(skyAv));
+    /PLACE YOUR BET NOW/.test(skyAv) &&
+    !/playVoiceOnce\('voice\/main-voice\.mp3'/.test(skyAv) &&
+    !/window\._lockA=new Audio\('voice\/lock-voice\.mp3'\)/.test(skyAv));
 
   
 }
