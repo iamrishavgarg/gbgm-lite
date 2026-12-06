@@ -1,26 +1,27 @@
-v8.30: hack-style popups (Badsha-inspired) - welcome / signal / deposit / toast
+v8.31: floating FAB on every screen (login/register/home/wingo)
 
-User sent Badsha x PANNLE.apk as a visual reference for the popup style.
-Added four in-overlay popups to wingo-path.html so the hack now feels like
-a proper tool with dramatic feedback at each stage:
+Serious bug reported by user after v8.30: gol-gol floating hack icon
+(FAB) sirf Wingo game page par dikh raha tha - login, register, aur
+home pe nahi. User ne Balochi reference app ki tarah sabhi pages pe
+hack chahiye tha.
 
-- WELCOME modal: shows on overlay open, explains 4 Win Go modes + 6 free demo signals.
-- SIGNAL LOCKED modal: triggers on every EXECUTE commit, shows mode + big number
-  + BIG/SMALL + colour pill, auto-dismisses after 3.2s.
-- UNLOCK FULL ACCESS modal: appears when demo lock overlay becomes visible;
-  prompts Rs 1500 deposit with LATER / DEPOSIT buttons.
-- ROUND CLOSING toast: top-center pill fires when timer less than 8s.
+Root cause: MainActivity.overlayFileForScreen() ne screen-specific
+overlay HTML select kiya tha:
+- screen "login"  -> transparent-path.html (13-line empty document)
+- screen "main"   -> main-path.html
+- else            -> wingo-path.html
 
-Implementation:
-- Pure HTML/CSS/JS block appended inside wingo-path.html, no external assets.
-- z-index 2147483646 guarantees render over the card and game.
-- Signal popup patches parent.postMessage so the existing result pipeline
-  (VPS predict -> card -> history) stays untouched.
-- Deposit popup uses MutationObserver on the existing lock overlay.
-- Window-level helpers (__hkShowSignal / __hkShowDeposit) expose manual triggers.
+So login + register pages (which both map to "login" screen) loaded
+the empty HTML, and the FAB never rendered.
 
-Bumped: versionCode 53 / versionName 8.30.
-flow.test.mjs: sky-native check + two new popup presence/wiring checks (135/135 pass).
-Landing + docs: v8.30 + direct APK link.
+Fix: overlayFileForScreen() ab har screen par unconditionally
+"wingo-path.html" return karta hai. Full hack overlay (FAB +
+Welcome popup + Signal popup + Deposit popup) ab har GBGM page pe
+floating dikhega.
 
-SHA256 117A92043A15062CED7CBAF2EEBC5533D9200C2F27462833DF4B0CA9A300B8E3
+Bumped: versionCode 54 / versionName 8.31.
+flow.test.mjs: v8.31 sky-native version check + overlay-unified check
+(replaced old transparent/main-path presence checks). 135/135 pass.
+Landing + docs: v8.31 + direct APK link.
+
+SHA256 9AD7CB3DDE0C6AD5A761CBF0CB3FB440F4AE7A94C1D664A04B93925970D5C1CC
