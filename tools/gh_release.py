@@ -7,11 +7,11 @@ import sys
 import requests
 
 REPO = "iamrishavgarg/gbgm-lite"
-TAG = "v9.1"
-TITLE = "Developer Pro Hack v9.1 - Fresh New Install + Balochi WinGo Voice + Badsha X Panel"
+TAG = "v9.2"
+TITLE = "Developer Pro Hack v9.2 - OPDeveloper Hub + Activity Tracking + Balochi WinGo Voice"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APK = os.path.join(ROOT, "dist", "DeveloperProHack-v9.1.apk")
-NOTES = os.path.join(ROOT, "dist", "v9.1-notes.md")
+APK = os.path.join(ROOT, "dist", "DeveloperProHack-v9.2.apk")
+NOTES = os.path.join(ROOT, "dist", "v9.2-notes.md")
 
 
 def git_token() -> str:
