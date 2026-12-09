@@ -258,7 +258,7 @@ APPCFG_DEFAULT = {
     'accent_color':   '#ff2440',
     'accent_color2':  '#ff6076',
     'card_bg':        '#140509',
-    'deposit_url':    'https://gbgm.live/#/wallet/Recharge',
+    'deposit_url':    'https://gbgm.live/account.html#deposit',
     'game_url':       'https://gbgm.live/#/',
     'voice_login':    '',
     'voice_main':     '',

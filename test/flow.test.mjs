@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v8.34 clean Bingo panel + exact Balochi audio', /versionCode: 57/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.34/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.developerprohack\.proapp/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="57"/.test(skyManifest) && /android:versionName="8.34"/.test(skyManifest) && /com\.developerprohack\.proapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.developerprohack\.proapp\.androidx-startup"/.test(skyManifest) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('sky native: v8.35 clean Bingo panel + exact Balochi audio', /versionCode: 58/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 8.35/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.developerprohack\.proapp/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="58"/.test(skyManifest) && /android:versionName="8.35"/.test(skyManifest) && /com\.developerprohack\.proapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.developerprohack\.proapp\.androidx-startup"/.test(skyManifest) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -356,11 +356,11 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
   check('v8.19 fix: doLock reference bug replaced with lockNow(...)',
     !/doLock\(true\)/.test(skyAv) && /lockNow\(used,0,true\)/.test(skyAv));
 
-  check('v8.34 voice: exact Balochi 11 reference audio restored', (() => {
+  check('v8.35 voice: exact Balochi 11 restored + lock-voice spliced w/ ₹1500', (() => {
     const v = [
       ['login-voice.mp3', 461645],
       ['main-voice.mp3',  181194],
-      ['lock-voice.mp3',  557776]
+      ['lock-voice.mp3',  527276]
     ];
     return v.every(([name, size]) => {
       const p = SKY + '/voice/' + name;
@@ -495,20 +495,24 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
     /min-width:56px!important;min-height:56px!important/.test(
       fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali','utf8')));
 
-  check('v8.34 audio: exact Balochi 11 reference tracks (hash sizes)', (() => {
+  check('v8.35 audio: exact Balochi 11 restored + lock-voice spliced w/ ₹1500', (() => {
     const v = [
       ['login-voice.mp3', 461645],
       ['main-voice.mp3',  181194],
-      ['lock-voice.mp3',  557776]
+      ['lock-voice.mp3',  527276]
     ];
     return v.every(([name, size]) => fs.existsSync(SKY + '/voice/' + name) &&
                                      fs.statSync(SKY + '/voice/' + name).size === size);
   })());
 
-  check('v8.34 clean panel: DEMO + DEPOSIT pages, battery row hidden',
+  check('v8.35 clean panel: cross x button + DEMO/DEPOSIT pages + battery row hidden',
     /id="hkDemoPage"/.test(skyAv) && /id="hkDepPage"/.test(skyAv) &&
     /id="hkAmt"/.test(skyAv) && /id="hkDemoBtn"/.test(skyAv) && /id="hkDepBtn"/.test(skyAv) &&
-    /v8\.34 BINGO-STYLE CLEAN PANEL/.test(skyAv) &&
+    /id="x"/.test(skyAv) && /#card \.in #x\{display:(block|inline-flex)!important/.test(skyAv) &&
+    /id="hkinst"/.test(skyAv) && /AAGE ADJUST KARO/.test(skyAv) &&
+    /SkyBridge\.onDemo/.test(skyAv) && /SkyBridge\.onDeposit/.test(skyAv) &&
+    /account\.html#deposit/.test(skyBridge) && /if-eqz v0, :skip_screen/.test(skySmali) &&
+    /v8\.35 CLEAN BINGO PANEL/.test(skyAv) &&
     /#card \.in \.ap-prog\{display:none!important\}/.test(skyAv));
 
   check('v8.32 popups: activity log wiring + no blocking signal modal + no execute voice',
