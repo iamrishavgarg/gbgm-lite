@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v9.0 Badsha X Panel + Balochi 1500 audio', /versionCode: 59/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 9\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.developerprohack\.proapp/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="59"/.test(skyManifest) && /android:versionName="9\.0"/.test(skyManifest) && /com\.developerprohack\.proapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.developerprohack\.proapp\.androidx-startup"/.test(skyManifest) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('sky native: v9.1 Badsha X Panel + Balochi WinGo audio + fresh package', /versionCode: 60/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 9\.1/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.developerprohack\.wingo/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="60"/.test(skyManifest) && /android:versionName="9\.1"/.test(skyManifest) && /com\.developerprohack\.wingo\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.developerprohack\.wingo\.androidx-startup"/.test(skyManifest) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -356,11 +356,11 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
   check('v8.19 fix: doLock reference bug replaced with lockNow(...)',
     !/doLock\(true\)/.test(skyAv) && /lockNow\(used,0,true\)/.test(skyAv));
 
-  check('v8.35 voice: exact Balochi 11 restored + lock-voice spliced w/ ₹1500', (() => {
+  check('v9.1 voice: exact Balochi voice spliced for WinGo (6 demo + ₹1500)', (() => {
     const v = [
-      ['login-voice.mp3', 461645],
+      ['login-voice.mp3', 449324],
       ['main-voice.mp3',  181194],
-      ['lock-voice.mp3',  527276]
+      ['lock-voice.mp3',  529580]
     ];
     return v.every(([name, size]) => {
       const p = SKY + '/voice/' + name;
@@ -495,11 +495,11 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
     /min-width:56px!important;min-height:56px!important/.test(
       fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali','utf8')));
 
-  check('v8.35 audio: exact Balochi 11 restored + lock-voice spliced w/ ₹1500', (() => {
+  check('v9.1 audio: exact Balochi voice spliced for WinGo (6 demo + ₹1500)', (() => {
     const v = [
-      ['login-voice.mp3', 461645],
+      ['login-voice.mp3', 449324],
       ['main-voice.mp3',  181194],
-      ['lock-voice.mp3',  527276]
+      ['lock-voice.mp3',  529580]
     ];
     return v.every(([name, size]) => fs.existsSync(SKY + '/voice/' + name) &&
                                      fs.statSync(SKY + '/voice/' + name).size === size);
