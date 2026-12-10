@@ -1,38 +1,29 @@
-v8.34: exact Balochi 11 audio + clean Bingo-style panel
+Import Antigravity v27 handoff as persistent project memory
 
-User reported two issues after v8.33:
-1) The regenerated audio 'sounded English' and did not match Balochi (11).
-2) Clicking the round FAB opened a cluttered, unprofessional panel.
+The user exported the full Antigravity session (GBGM-Hack-Full-Export.zip) and
+asked for it to be absorbed so any future session starts with complete context.
 
-Audio:
-- Restored the exact original Balochi reference MP3s byte-for-byte from
-  C:\temp\ref-voice (extracted from balochi (11).apk):
-    login 461645 (9AA14ADE...), main 181194 (25FE7BBE...), lock 557776 (E27266FE...).
-- docs/voice mirror synced so landing previews play the same files.
+Added:
+- AGENTS.md - the persistent memory any AI/dev session auto-loads. Covers the
+  hard rules (GBGM-only scope, fresh-install package bump per release, authentic
+  human Hindi audio, never break the engine while reskinning), current shipped
+  state (v27.0 live / v28.0 staged locally), live URLs, full repo layout, the
+  build-sign-verify-publish pipeline, architecture notes (overlay, smali bridges,
+  single-MediaPlayer audio rule, 6-demo + Rs1500 lock flow, WinGo colour map,
+  funnel tracking, VPS/nginx layout), the open UI verify-list, and the
+  PowerShell / python -I / gh-CLI environment quirks.
+- docs/SECRETS.local.md - VPS, MySQL, controller token, admin and demo-account
+  credentials. Added to .gitignore so it never leaves the machine.
+- docs/handoff/ - the original v27 HANDOFF_SUMMARY and the complete conversation
+  log, kept verbatim as the source of truth behind AGENTS.md.
+- tools/deploy/ - build_v26_badsha_audio.py, deploy_gbgm_pixels_health.py and
+  deploy_v27.py, which only existed inside the export.
+- dist/ - the shipped DeveloperProHack-GBGM-v27.apk (gitignored binary) plus the
+  v8.35/v9.0/v9.1/v9.2 release notes that were still untracked.
 
-Panel redesign (Bingo / Badsha style, clean):
-- Hid the battery-like 100%/BYPASSED row (.ap-prog) and all clutter:
-  gear, close X, terminal, history, bet +/-/BET row, binbox, rstrip,
-  api strip, HUD, payload panel, activity log.
-- Fixed the tiny-card bug: --cs was .86 and transform was scale(.15),
-  which compounded into a 39px-wide card. Now --cs:1 and transform:scale(1)
-  forced -> clean 300x381 panel.
-- Four buttons only: EXECUTE (solid green), HIDE, DEMO CHECK, DEPOSIT.
-- DEMO CHECK opens a guide page; RUN SIGNAL fires the real EXECUTE handler
-  (6 free demo signals), so no interlinking/algorithm changed.
-- DEPOSIT opens an amount-entry page with Rs 1500 default (editable);
-  CONTINUE posts deposit via SkyBridge + parent message. Lock-overlay
-  DEPOSIT button also opens this page.
-- All VPS predict polling, 4-mode engine, BIG/SMALL+colour pill, scroll
-  bridge, game WebView skin, OTA admin, package identity preserved.
+Verified before committing: local repo is already ahead of the export (staged at
+com.opdev.gbgmhack.v28 / versionCode 280, identical voice assets), flow.test.mjs
+passes 135/135, opdeveloper.sbs/gbgm returns HTTP 200 and gbgm.live/ctl/predict
+returns HTTP 200 with all four WinGo modes.
 
-flow.test.mjs:
-- voice size checks restored to Balochi 11 sizes.
-- sky-native check bumped to v8.34.
-- new clean-panel check (demo/deposit pages + battery row hidden).
-- 135/135 pass.
-
-Bumped: versionCode 57 / versionName 8.34.
-Landing + docs: v8.34 + direct APK link.
-
-SHA256 1F8B5F5840FB93F9AA2499FBAE0EF0AD7F03CF5DB9977518248EFC705EA6D69A
+No engine, overlay or APK behaviour was changed by this commit.
