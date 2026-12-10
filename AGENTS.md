@@ -39,17 +39,23 @@
 
 | Item | Value |
 |---|---|
-| Shipped live | **v27.0** — `com.opdev.gbgmhack.v27`, `versionCode 270`, 6,621,806 B |
-| v27 APK SHA256 | `0C8D04AB6F2D45012BA7E0C8CB6B9F569E134CA1207A0C6B33ED3011FC8CCDCC` |
-| Local repo staged at | **v28.0** — `com.opdev.gbgmhack.v28`, `versionCode 280` (not yet built/shipped) |
-| Tests | `node test\flow.test.mjs` → **135/135 passing** |
-| Landing | `https://opdeveloper.sbs/gbgm` → HTTP 200 |
+| Shipped live | **v29.0** — `com.opdev.gbgmhack.v29`, `versionCode 290`, 6,608,698 B |
+| v29 APK SHA256 | `6CCCECE46F71ECB89F81669DFBB6A182DF4ECF1190E7161AFA3076C4A15FDA83` (local ↔ live download match) |
+| Tests | `node test\flow.test.mjs` → **139/139 passing** |
+| Landing | `https://opdeveloper.sbs/gbgm` → HTTP 200, shows v29.0 |
+| Download | `https://opdeveloper.sbs/gbgm/download` → DB-driven (`hacks_track.hacks.apk_file`) |
 | Predict API | `https://gbgm.live/ctl/predict?token=…` → HTTP 200, 4 modes |
-| Last git commits | `efb1ee4` v9.2 · `2a1e15e` v9.1 · `8af50a5` v9.0 |
+| Last git commits | `c45076c` import memory · `efb1ee4` v9.2 · `2a1e15e` v9.1 |
 
-Note: the repo's own git tags use the older `v8.x/v9.x` numbering; the **shipped APK**
-numbering is the `vNN.0` / `com.opdev.gbgmhack.vNN` scheme. Keep using the `vNN.0` scheme
-for APKs and keep raising it.
+History: shipped v27 → v28 (Dec 10) → **v29** (popup/tap fixes, this session).
+Repo git tags use the older `v8.x/v9.x` numbering; the **shipped APK** uses the
+`vNN.0` / `com.opdev.gbgmhack.vNN` scheme — keep raising that per release.
+
+Deploy reality check: the live download is served by `download.php`, which reads
+`hacks_track.hacks.apk_file` for `slug='gbgm-wingo'`. So a release = upload the apk
+to `/www/wwwroot/hacks/apks/` **and** `UPDATE` that DB row (apk_file + app_version_code
++ app_version_name). `index.php` only carries cosmetic `vNN.0` text. Use
+`tools/deploy/deploy_v29.py` as the template (GBGM-scoped; never touches the other apks).
 
 ---
 
@@ -166,21 +172,30 @@ there is no `/etc/nginx/`). Services `gbgm-ctl`, `nginx`, `mysql` must all be ac
 
 ## 7. Open / verify-next items
 
-From the user's UI feedback (some claimed fixed in v27 — **re-verify on device before
-calling them done**):
+Fixed in **v29** (verified in the headless overlay harness; re-verify on a real device):
 
-- [ ] Replace `HIDE` with a proper **✕ close button** on the panel; panel should be
-      drag-movable and the round icon must stay reachable.
-- [ ] Panel elements still reported as **overlapping / cut off** — tighten the layout the
-      way the reference WinGo panel does it.
-- [ ] `DEPOSIT` → must open the ₹1500 amount screen reliably from both the footer button
-      and the lock overlay.
-- [ ] `DEMO CHECK` → must actually open the demo window / fire a demo signal.
-- [ ] On Register/Login only the **round icon** should appear (no stray hack UI); tapping it
-      opens the coding-terminal popup.
-- [ ] Add inline **instructions** on WinGo ("aage badho / deposit karo / demo check karo")
-      that appear automatically on first taps.
-- [ ] Audio amount must say **₹1,500** everywhere (the spliced lock-voice) — confirm by ear.
+- [x] `✕` close button on the panel (replaces HIDE); `✕` click closes `#card`. **Drag-move
+      works** via the FAB pointer handlers.
+- [x] **Single hit-rect authority** — the overlay now claims the native `__skyHit` guard, so
+      the generic DOM-walking collector can't overwrite `syncNativeHits`' precise rects.
+      Rects are event-driven (pointer/touch/transition/mutation) not 400 ms-polled, and the
+      FAB pad is 22 px, so FAB + register popup + lobby popup taps all register reliably.
+- [x] FAB **re-tap closes an open modal**; unknown screens open the panel instead of the
+      wrong popup; blank screen no longer mis-routed as login.
+- [x] `DEMO CHECK` footer button now **opens the demo window** (`__hkOpenDemo`), whose
+      RUN SIGNAL fires the real live signal.
+- [x] `DEPOSIT` footer button now **opens the ₹1500 amount screen** (`__hkOpenDeposit`),
+      whose CONTINUE performs the real `SkyBridge.onDeposit()`. Lock-overlay DEPOSIT and the
+      lobby card's "DEPOSIT ₹1500 NOW" go straight to the GBGM recharge page.
+- [x] Register/Login: only the **round icon** shows; tapping it opens the Kali coding-terminal
+      popup (`#hkRegGuide`).
+- [x] WinGo **instruction strip** (`.hkinst`) is now always visible with clean unicode
+      (mojibake removed): STEP 1 → DEMO progress → 6/6 lock → ₹1500 deposit → live active.
+
+Still to confirm on a device:
+
+- [ ] Panel element spacing / "cut off" look on small screens — eyeball on a real phone.
+- [ ] Audio amount says **₹1,500** by ear (spliced lock-voice).
 
 ---
 

@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v28.0 WebView CORS + FAB touch fallback + Badsha Hindi voices', /versionCode: 280/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 28\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v28/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="280"/.test(skyManifest) && /android:versionName="28\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v28\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v28\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('sky native: v29.0 popup/tap fixes + FAB fallback + Badsha Hindi voices', /versionCode: 290/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 29\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v29/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="290"/.test(skyManifest) && /android:versionName="29\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v29\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v29\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -509,11 +509,48 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
     /id="hkDemoPage"/.test(skyAv) && /id="hkDepPage"/.test(skyAv) &&
     /id="hkAmt"/.test(skyAv) && /id="hkDemoBtn"/.test(skyAv) && /id="hkDepBtn"/.test(skyAv) &&
     /id="x"/.test(skyAv) && /#card \.in #x\{display:(block|inline-flex)!important/.test(skyAv) &&
-    /id="hkinst"/.test(skyAv) && /AAGE ADJUST KARO/.test(skyAv) &&
+    /id="hkinst"/.test(skyAv) && /STEP 1: MODE CHUNO/.test(skyAv) &&
+    /\.hkinst\{display:block!important/.test(skyAv) &&
     /SkyBridge\.onDemo/.test(skyAv) && /SkyBridge\.onDeposit/.test(skyAv) &&
     /account\.html#deposit/.test(skyBridge) && /if-eqz v0, :skip_screen/.test(skySmali) &&
     /v8\.35 CLEAN BINGO PANEL/.test(skyAv) &&
     /#card \.in \.ap-prog\{display:none!important\}/.test(skyAv));
+
+  check('v29 taps: single hit-rect authority + event-driven sync + fat FAB pad',
+    // the overlay claims the native OVERLAY_HIT_JS guard so the generic
+    // DOM-walking collector cannot overwrite our precise rects
+    /window\.__skyHit = true;/.test(skyAv) &&
+    /setInterval\(syncNativeHits, 120\);/.test(skyAv) &&
+    /window\.addEventListener\(t, syncNativeHits, true\)/.test(skyAv) &&
+    /pushEl\(document\.getElementById\('fab'\), 22\);/.test(skyAv) &&
+    /var anyPage = !!document\.querySelector\('\.hkpage\.show'\);/.test(skyAv) &&
+    /if\(anyModal \|\| anyPage\)\{/.test(skyAv));
+
+  check('v29 fab: tap closes an open modal and never mis-routes an unknown screen',
+    /if\(_openIds\.length \|\| document\.querySelector\('\.hkpage\.show'\)\)\{/.test(skyAv) &&
+    /\}else if\(sc==='login'\|\|sc==='register'\)\{/.test(skyAv) &&
+    !/sc==='login'\|\|sc==='register'\|\|sc===''/.test(skyAv) &&
+    /\}else if\(sc==='main'\)\{/.test(skyAv));
+
+  check('v29 footer buttons: DEMO opens demo window, DEPOSIT opens the amount screen',
+    // DEMO CHECK must open the demo window (not fire EXECUTE directly)
+    /DEMO CHECK tapped - opening demo window/.test(skyAv) &&
+    /window\.__hkOpenDemo\(\);/.test(skyAv) &&
+    // DEPOSIT must open the amount screen (not deposit directly)
+    /DEPOSIT tapped - opening ₹1500 amount screen/.test(skyAv) &&
+    /window\.__hkOpenDeposit\(\);/.test(skyAv) &&
+    // the amount screen + its CONTINUE still perform the real deposit
+    /function goDepositNative\(amount\)/.test(skyAv) &&
+    /window\.__hkOpenDeposit = function\(\)\{ var a=\$hk\('hkAmt'\); if\(a\)a\.value='1500'; showPage\('hkDepPage'\); \};/.test(skyAv));
+
+  check('v29 instructions: live step strip visible with clean unicode (no mojibake)',
+    /\.hkinst\{display:block!important/.test(skyAv) &&
+    /STEP 1: MODE CHUNO \(30S\/1M\)/.test(skyAv) &&
+    /6\/6 DEMO DONE/.test(skyAv) &&
+    /el\.classList\.remove\('warn','hot'\);/.test(skyAv) &&
+    // the rupee sign and middot must be real characters, not mojibake
+    /₹1500 DEPOSIT KARO/.test(skyAv) &&
+    /LIVE PATTERN ACTIVE · WIN GO SYNCED/.test(skyAv));
 
   check('v8.32 popups: activity log wiring + no blocking signal modal + no execute voice',
     /function noteSignal\(sig\)/.test(skyAv) &&
