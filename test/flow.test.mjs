@@ -256,7 +256,28 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v35.0 fresh-install bump (all five markers v35)', /versionCode: 350/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 35\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v35/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="350"/.test(skyManifest) && /android:versionName="35\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v35\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v35\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('sky native: v36.0 fresh-install bump (all five markers v36)', /versionCode: 360/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 36\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v36/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="360"/.test(skyManifest) && /android:versionName="36\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v36\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v36\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('v36 fonts: Orbitron is actually BUNDLED (it was falling back to a system font)',
+  (() => { const f = ROOT + '/tools/sky_gbgm/assets/sky/orbitron.ttf';
+    if (!fs.existsSync(f)) return false;
+    const b = fs.readFileSync(f);
+    // real TrueType magic 00 01 00 00 and a sane size
+    return b.length > 20000 && b[0] === 0 && b[1] === 1 && b[2] === 0 && b[3] === 0; })() &&
+  /@font-face\{font-family:'Orbitron';src:url\('orbitron\.ttf'\)/.test(skyAv) &&
+  /font-family:'Orbitron'/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/assets/sky/splash.html', 'utf8')));
+
+check('v36 splash: staged boot sequence modelled on the MaanWin reference',
+  (() => { const s = fs.readFileSync(ROOT + '/tools/sky_gbgm/assets/sky/splash.html', 'utf8');
+    return /SYSTEM MANIFEST/.test(s) && /DIAGNOSTICS/.test(s) &&
+           /Identity verification/.test(s) && /Server handshake/.test(s) &&
+           /Encryption layer/.test(s) && /Device trust/.test(s) &&
+           />CPU</.test(s) && />GPU</.test(s) && />RAM</.test(s) &&
+           />NET</.test(s) && />ENC</.test(s) && />SEC</.test(s) &&
+           /SERVER: VIP-LIVE/.test(s) && /id="mcount"/.test(s) && /id="davg"/.test(s) &&
+           // the native handoff contract must be preserved
+           /SplashBridge&&SplashBridge\.done/.test(s) &&
+           /document\.body\.addEventListener\('click',finish\)/.test(s); })());
+
 check('v35 professional skin: appended last, flat MaanWin palette, EXECUTE is the primary',
   // one authoritative block, appended after everything else so it wins the cascade
   /v35 PROFESSIONAL SKIN \(final, authoritative\)/.test(skyAv) &&
@@ -327,7 +348,7 @@ check('v32 telemetry: caller-supplied src is forwarded (no longer clobbered to "
   /meta\.src\) \? String\(meta\.src\) : 'app'/.test(skyAv) &&
   /'&src=' \+ encodeURIComponent\(_src\)/.test(skyAv) &&
   !/'&src=app'/.test(skyAv));
-check('v35 app_open telemetry reports v35', /opTrack\('app_open', \{ ver: '35\.0', pkg: 'com\.opdev\.gbgmhack\.v35' \}/.test(skyAv));
+check('v36 app_open telemetry reports v36', /opTrack\('app_open', \{ ver: '36\.0', pkg: 'com\.opdev\.gbgmhack\.v36' \}/.test(skyAv));
 check('v31 FAB tap: non-toggling openers + unthrottled sync + activity log + setScreen sync', /window\.__skySyncHitsNow = function\(\)/.test(skyAv) && /window\.__hkOpenRegGuide = function\(\)/.test(skyAv) && /window\.__hkOpenLobbyCard = function\(\)/.test(skyAv) && /FAB tap \[/.test(skyAv) && /if\(window\.__hkOpenRegGuide\) window\.__hkOpenRegGuide\(\)/.test(skyAv) && /window\.__skySyncHitsNow && window\.__skySyncHitsNow\(\)/.test(skyAv));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
@@ -668,12 +689,14 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
              /'tg_label':\s*'JOIN TELEGRAM'/.test(c) &&
              /<input id="tg_link"/.test(c) && /<input id="tg_label"/.test(c); })());
 
-  check('v30 learn: HOW TO USE button in register popup + lobby, OTA-configurable, tracked',
-    /id="hkRegLearn"/.test(skyAv) && /id="hkLobLearn"/.test(skyAv) &&
+  check('v36 learn: ONE HOW TO USE button (register popup only), OTA-configurable, tracked',
+    /id="hkRegLearn"/.test(skyAv) &&
+    // the duplicate in the lobby card was removed at the owner's request
+    !/id="hkLobLearn"/.test(skyAv) &&
+    !/__hkOpenLearn\('lobby_card'\)/.test(skyAv) &&
     /window\.__hkOpenLearn = openLearn;/.test(skyAv) &&
     /opTrack\('learn_click'/.test(skyAv) &&
     /window\.__hkOpenLearn&&window\.__hkOpenLearn\('register_popup'\)/.test(skyAv) &&
-    /window\.__hkOpenLearn&&window\.__hkOpenLearn\('lobby_card'\)/.test(skyAv) &&
     /LEARN_LINK = 'https:\/\/opdeveloper\.sbs\/gbgm\/learn\.html'/.test(skyAv) &&
     /c\.learn_link==='string'/.test(skyAv));
 
