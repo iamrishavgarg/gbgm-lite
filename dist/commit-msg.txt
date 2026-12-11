@@ -1,33 +1,29 @@
-v30.0 — register-hang fix, Telegram button, HOW-TO-USE tutorial, simple admin dashboard
+v31.0 — register popup bullet-proofing (on-device FAB tap wasn't opening in v30)
+
+User reported: on real device, tapping the round FAB on the register screen did NOT open
+the register popup. Browser harness showed v30's popup opening cleanly, so the on-device
+gap is around (a) hit-rect timing after a native screen change and (b) toggle semantics
+that a flaky double-tap could cancel mid-open. v31 removes all of that.
 
 App (wingo-path.html):
-- FIX register/FAB hang: v29's per-mutation + per-animation syncNativeHits storm froze the
-  overlay on real devices (panel animates every frame). Replaced with a throttled,
-  setTimeout-coalesced scheduleHits (~90ms, no MutationObserver) — ~3 pushes/sec vs 100s/sec.
-- Telegram "JOIN" button in signal-panel footer + register popup + lobby card, via a new
-  native SkyBridge.openUrl(String) intent (with window.open fallback). OTA tg_link/tg_label.
-- "HOW TO USE" tutorial button in register popup + lobby (kept off the compact signal panel
-  for small screens). OTA learn_link/learn_label. Opens the new landing tutorial page.
-- app_open telemetry bumped to v30; funnel events already fired: app_open, register_click/
-  done, deposit_view/done, gate_blocked/passed, predict_used, telegram_click, learn_click.
+- window.__skySyncHitsNow: UNTHROTTLED sync for critical state changes (bypasses the ~90ms
+  scheduleHits throttle so native hit rects update instantly, not on the next 90ms slot).
+- Sky.setScreen now calls __skySyncHitsNow() immediately on every screen change + 80ms
+  + 220ms follow-ups so a FAB tap right after a screen flip lands on the overlay rect.
+- __hkOpenRegGuide / __hkOpenLobbyCard: NEW non-toggling openers. The FAB tap calls these
+  (fallback to the old toggles) so the popup can never accidentally close itself
+  mid-animation on a flaky double-tap.
+- onFabTap: every non-wingo, non-main screen now routes to the register popup (previously
+  only the literal strings 'login'/'register' did, so any other value was ignored silently).
+- In-app activity log line "FAB tap [screen] -> panel|lobby|register" so the owner can
+  verify the tap is reaching JS at all on a real device.
+- Debounce 450ms -> 320ms (v29's 450 was too aggressive on slow devices).
 
-Native: MainActivity$setupMainWebView$skyBridge$1.smali — add @JavascriptInterface openUrl().
+Fresh-install bump: package com.opdev.gbgmhack.v31, versionCode 310, versionName 31.0,
+provider authority + signature permission all v31.
 
-Fresh-install bump: package com.opdev.gbgmhack.v30, versionCode 300, versionName 30.0,
-provider authority + signature permission all v30.
+Deployed GBGM-only (deploy_v31.py, gitignored): APK uploaded, DB row -> v31/310/31.0, old
+v30 apk removed. Verified: predict (with token) returns 4 modes, live download SHA matches
+local (97BB6754...), other hacks (6EClub/Badshah/MaanWin) untouched.
 
-Server:
-- controller.py re-synced FROM production (green theme + the /ctl/predict token-gate security
-  fix) and extended with tg_link/tg_label/learn_link/learn_label OTA keys + admin inputs.
-- landing/learn.html — Hindi+English how-to-use tutorial (register → 6 demo → ₹1500 → live
-  signal → WinGo BIG/SMALL+colour), on-brand, mobile-first.
-- server/gbgm-admin/dashboard.php — new SIMPLE GBGM-only funnel dashboard (KPIs + visual
-  funnel + live activity feed, 30s refresh), reads the existing GBGM-locked /gbgm-admin/api.
-  Does NOT touch the shared multi-hack app/admin/dashboard.php.
-
-Deployed GBGM-only (deploy_v30.py, gitignored): APK uploaded, DB row -> v30/300/30.0, old v29
-apk removed, learn.html + new dashboard live, t.php allowlist += learn_click, controller OTA
-keys injected + service restarted. Verified: live download SHA matches local, predict (with
-token) returns 4 modes, /ctl/config serves tg+learn links, other hacks untouched.
-
-Tests: 147/147. Security: all creds-bearing tools/deploy scripts now gitignored wholesale.
+Tests: 149/149. Landing/learn/admin/Telegram/controller unchanged from v30.

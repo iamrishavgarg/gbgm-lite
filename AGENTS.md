@@ -39,17 +39,19 @@
 
 | Item | Value |
 |---|---|
-| Shipped live | **v30.0** — `com.opdev.gbgmhack.v30`, `versionCode 300`, 6,608,698 B |
-| v30 APK SHA256 | `9B1AEA9AEE66AED3618C0A5172044BD390898E052108F0A9CF22CA16F47DC17D` (local ↔ live download match) |
-| Tests | `node test\flow.test.mjs` → **147/147 passing** |
-| Landing | `https://opdeveloper.sbs/gbgm` → HTTP 200, shows v30.0 |
+| Shipped live | **v31.0** — `com.opdev.gbgmhack.v31`, `versionCode 310`, 6,612,794 B |
+| v31 APK SHA256 | `97BB675450BE66C938C0D1A1780467C32DD17894C7DCEABA1F97A92F32D7FD8C` (local ↔ live download match) |
+| Tests | `node test\flow.test.mjs` → **149/149 passing** |
+| Landing | `https://opdeveloper.sbs/gbgm` → HTTP 200, shows v31.0 |
 | Download | `https://opdeveloper.sbs/gbgm/download` → DB-driven (`hacks_track.hacks.apk_file`) |
 | Predict API | `https://gbgm.live/ctl/predict?token=…` → HTTP 200, 4 modes (**now token-gated**) |
 | Tutorial page | `https://opdeveloper.sbs/gbgm/learn.html` → HTTP 200 (Hindi+English how-to-use) |
 | Admin dashboard | `https://opdeveloper.sbs/gbgm-admin/dashboard` → simple GBGM funnel + live activity feed |
 
-History: v27 → v28 → v29 (popup/tap fixes) → **v30** (register-hang fix, Telegram join
-button, HOW-TO-USE tutorial button + landing page, new simple admin funnel dashboard).
+History: v27 → v28 → v29 (popup/tap fixes) → v30 (Telegram + tutorial + admin) → **v31**
+(FAB-tap popup bullet-proofing: on-device register popup still wasn't opening in v30 for
+some users; v31 adds non-toggling openers, unthrottled hit-rect sync on setScreen / FAB /
+popup toggle, in-app activity log for the FAB tap, and a shorter debounce).
 
 ### v30 shipped in this session
 - **Register-hang fix**: v29's per-mutation/per-animation `syncNativeHits` storm froze the
