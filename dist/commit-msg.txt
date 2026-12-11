@@ -1,29 +1,40 @@
-v31.0 — register popup bullet-proofing (on-device FAB tap wasn't opening in v30)
+v32.0 — ROOT CAUSE of the "register popup never opens" bug, found via device telemetry
 
-User reported: on real device, tapping the round FAB on the register screen did NOT open
-the register popup. Browser harness showed v30's popup opening cleanly, so the on-device
-gap is around (a) hit-rect timing after a native screen change and (b) toggle semantics
-that a flaky double-tap could cancel mid-open. v31 removes all of that.
+Stopped guessing and queried the live funnel DB instead. Two findings:
 
-App (wingo-path.html):
-- window.__skySyncHitsNow: UNTHROTTLED sync for critical state changes (bypasses the ~90ms
-  scheduleHits throttle so native hit rects update instantly, not on the next 90ms slot).
-- Sky.setScreen now calls __skySyncHitsNow() immediately on every screen change + 80ms
-  + 220ms follow-ups so a FAB tap right after a screen flip lands on the overlay rect.
-- __hkOpenRegGuide / __hkOpenLobbyCard: NEW non-toggling openers. The FAB tap calls these
-  (fallback to the old toggles) so the popup can never accidentally close itself
-  mid-animation on a flaky double-tap.
-- onFabTap: every non-wingo, non-main screen now routes to the register popup (previously
-  only the literal strings 'login'/'register' did, so any other value was ignored silently).
-- In-app activity log line "FAB tap [screen] -> panel|lobby|register" so the owner can
-  verify the tap is reaching JS at all on a real device.
-- Debounce 450ms -> 320ms (v29's 450 was too aggressive on slow devices).
+1. THE ACTUAL BUG — an impatient re-tap was closing the popup it had just opened.
+   Telemetry showed two FAB taps 1s apart on v31 (18:50:52, 18:50:53) with onFabTap
+   running BOTH times. onFabTap's "re-tap closes an open modal" branch (added in v29)
+   fired on the second tap:
+       tap 1 -> no modal open  -> popup OPENS
+       tap 2 -> modal is open  -> popup CLOSES, return
+   Users naturally tap a second time when they think the first tap did nothing, so the
+   popup opened and shut instantly and appeared to never open at all. v30/v31's
+   non-toggling openers could not help because the close happened in an earlier branch.
+   FIX: a modal younger than 1200ms is now protected - a re-tap within that window is
+   ignored (popup stays open) instead of closing it. Every modal-open path
+   (__hkOpenRegGuide / __hkOpenLobbyCard / both toggles / showPage) stamps
+   window.__hkModalAt, which the guard reads.
 
-Fresh-install bump: package com.opdev.gbgmhack.v31, versionCode 310, versionName 31.0,
-provider authority + signature permission all v31.
+2. The tap chain was never broken. Native hit-rects, TouchPassWebView.dispatchTouchEvent,
+   the JSON->RectF parsing, the dpr scaling, the __skyHit guard against the native DOM
+   collector, the viewport meta and overlayFileForScreen (always wingo-path.html) were
+   all verified correct. No native change was needed.
 
-Deployed GBGM-only (deploy_v31.py, gitignored): APK uploaded, DB row -> v31/310/31.0, old
-v30 apk removed. Verified: predict (with token) returns 4 modes, live download SHA matches
-local (97BB6754...), other hacks (6EClub/Badshah/MaanWin) untouched.
+Also fixed (telemetry accuracy): opTrack hardcoded '&src=app', and the receiver overwrites
+meta.src with that query param - so every event looked like src='app' and fab/popup/lobby
+tap sources were indistinguishable. opTrack now forwards the caller's own src.
+Added in-app activity-log lines ("Register popup OPEN", "FAB: ignored re-tap (Nms)") so the
+owner can confirm behaviour on-device without a cable.
 
-Tests: 149/149. Landing/learn/admin/Telegram/controller unchanged from v30.
+Fresh-install bump: com.opdev.gbgmhack.v32, versionCode 320, versionName 32.0, provider
+authority + signature permission all v32.
+
+NOTE FOR THE OWNER: because every release uses its own package name, old builds do NOT get
+replaced - they stack up as separate apps. Telemetry proved v28, v30 and v31 were all being
+launched on the same device, so some "still broken" reports were old builds. Uninstall every
+older Developer Pro Hack and keep only v32.
+
+Deployed GBGM-only (deploy_v32.py, gitignored). Verified: predict (token) 4 modes, live
+download SHA matches local (F3410242...), DB row v32/320, other hacks untouched.
+Tests: 151/151.
