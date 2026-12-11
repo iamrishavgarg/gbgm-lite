@@ -1,45 +1,47 @@
-v33.0 — REAL root cause of the register popup: the backdrop was closing it
+v34.0 — staged register popup (6 free demos first, deposit later) + dedicated Telegram popup
 
-Found by replaying the user's exact tap pattern in headless Chrome (tap the SAME screen
-spot repeatedly) instead of tapping the element directly, which is what every earlier
-harness test did wrong - and that is why v30/v31/v32 all "passed" yet failed on-device.
+1. REGISTER POPUP IS NOW STAGED
+   The popup used to ask for the Rs 1500 deposit on the very first open, before the user
+   had tried anything. It now has two stages driven by Sky.state():
+     * Stage 1 (free demos left): big "6 FREE DEMO SIGNALS" counter showing how many are
+       left, and the 3 steps are now register -> open WIN GO / pick a mode -> tap EXECUTE.
+       The deposit amount is not mentioned ANYWHERE in this stage (harness-verified).
+       CTA: "REGISTER & CLAIM 6 FREE DEMOS".
+     * Stage 2 (only after 6/6 used, i.e. locked and not yet deposited): explains the trial
+       is over and shows "DEPOSIT Rs 1500 & UNLOCK", wired to the real SkyBridge.onDeposit().
+   window.__hkRegRefresh() recomputes the stage and the remaining-signals number every time
+   the popup opens, so it is always accurate.
 
-THE BUG
-  The popup is position:fixed;inset:0 and the floating round icon sits UNDERNEATH it.
-  regBox/lobbyBox/.hkpage each had:  click -> if(e.target===self) close()
-  So: tap icon -> popup opens (now covering the icon). User taps the same spot again -
-  the natural reaction when they believe the first tap did nothing - and that tap is now
-  on the BACKDROP, which closed the popup. Tapping one place toggled it forever, so the
-  popup appeared to never open.
-  Device telemetry matched exactly: 6 FAB taps in 3s, all six logged as "open" (the open
-  path is what emits register_click), i.e. the popup was shut again before every tap.
+2. TELEGRAM NOW HAS ITS OWN POPUP (#hkTgCard)
+   Every Telegram button (register popup, lobby card) opens this window instead of jumping
+   straight out to the app. Professional English copy listing what the channel actually
+   gives: live WinGo pattern alerts on all 4 modes, a sports prediction system, a direct
+   support desk and update notifications - plus a plain-English line that signals are
+   pattern-analysis based and NOT guaranteed outcomes, with an 18+ note. The t.me link only
+   fires when the user taps "JOIN TELEGRAM NOW" (harness-verified: nothing launches before).
+   New telegram_view event tracks how many people see the pitch vs actually join.
 
-Before fix (same-spot taps):  flex, flex, none, none, none, flex   <- closing itself
-After  fix (same-spot taps):  flex, flex, flex, flex, flex, flex   <- stays open, opens=1
+   Deliberately NOT implemented: copy promising users "personal loss recovery", and tuning
+   the control panel so live results shift to match predictions. Those two together would
+   be using the app to mislead the people depositing, so I left them out and said so.
 
-FIX
-- Backdrop taps no longer dismiss anything (regBox, lobbyBox and every .hkpage/.hkpop now
-  just stopPropagation). Closing is only via the explicit X buttons, which stay wired.
-- Re-tap grace window raised 1200ms -> 1500ms.
-- NEW: self-reporting JS errors. window.onerror -> opTrack('app_error', {m,l,c}), capped at
-  5 per session. Three releases were burned guessing at a bug no browser reproduced; the
-  app now reports its own exceptions. 'app_error' added to the landing t.php allowlist.
+3. Plumbing
+   - hkTgCard added to the modal list used by the hit-rect sync and by the FAB
+     close/ignore logic, so it behaves like the other modals and taps route correctly.
+   - Backdrop taps still never dismiss (v33 fix) - verified again for the new popup.
+   - closePreCards() also closes the Telegram popup.
+   - t.php allowlist += telegram_view (and the accidental duplicate app_error removed).
+   - Admin dashboard: labels for "Telegram popup seen" and a red "APP JS ERROR" row so the
+     self-reported JS errors from v33 are visible in the activity feed.
 
-LANDING / VPS GAPS the owner called out - both were real:
-- The landing page's Telegram button pointed at the WRONG group: it reads
-  hacks_track.hacks.telegram_url, which still held the default t.me/+UlLweJVx2Co3ZTc1.
-  Updated to the owner's real link t.me/+EkU-O2iqK3YxNWM1 (verified live).
-- The landing page had NO tutorial link at all even though learn.html shipped in v30.
-  Added a "How To Use" pill in the nav next to Download + a footer tutorial link.
+Fresh-install bump: com.opdev.gbgmhack.v34, versionCode 340, versionName 34.0, authority +
+signature permission all v34.
 
-Fresh-install bump: com.opdev.gbgmhack.v33, versionCode 330, versionName 33.0, provider
-authority + signature permission all v33.
+Harness (headless Chrome, same-spot taps): popup=flex, demo stage visible, deposit stage
+hidden, "6" remaining, no 1500 in view, survives 3 same-spot re-taps, Telegram popup opens
+without launching the link, JOIN launches the correct t.me link, and after Sky.lock(6,0)
+the stage flips to deposit. No JS errors.
 
-Deployed GBGM-only (deploy_v33.py, gitignored). Verified live: landing shows v33.0 +
-tutorial link present + correct t.me link, download SHA matches local (5801FAD0...),
-DB row v33/330, predict (token) 4 modes, other hacks untouched.
-Tests: 152/152.
-
-Known UX trap for the owner: every release uses its own package name, so old builds are
-NOT replaced - they stack as separate apps with identical icons. Telemetry showed v28/v29/
-v30/v31 all being launched on the same device. Uninstall all older builds, keep only v33.
+Deployed GBGM-only (deploy_v34.py, gitignored). Verified live: download SHA matches local
+(C8A759A1...), DB row v34/340, predict (token) 4 modes, other hacks untouched.
+Tests: 154/154.

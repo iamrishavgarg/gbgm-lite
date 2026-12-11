@@ -256,7 +256,31 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v33.0 fresh-install bump (all five markers v33)', /versionCode: 330/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 33\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v33/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="330"/.test(skyManifest) && /android:versionName="33\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v33\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v33\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('sky native: v34.0 fresh-install bump (all five markers v34)', /versionCode: 340/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 34\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v34/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="340"/.test(skyManifest) && /android:versionName="34\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v34\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v34\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('v34 staged register popup: 6 FREE DEMOS first, NO deposit ask until 6/6 used',
+  /id="hkRegStageDemo"/.test(skyAv) && /id="hkRegStageDep" style="display:none"/.test(skyAv) &&
+  /6 FREE DEMO SIGNALS/.test(skyAv) && /id="hkRegDemoLeft"/.test(skyAv) &&
+  /REGISTER &amp; CLAIM 6 FREE DEMOS/.test(skyAv) &&
+  /window\.__hkRegRefresh = function\(\)/.test(skyAv) &&
+  /var showDep = done && !dep;/.test(skyAv) &&
+  // the demo stage (everything between the two stage ids) must never mention 1500
+  (() => { const m = skyAv.match(/hkRegStageDemo([\s\S]*?)hkRegStageDep/);
+           return !!m && m[1].indexOf('1500') === -1; })() &&
+  // the deposit ask lives only in the locked stage
+  /id="hkRegDep"[\s\S]{0,400}DEPOSIT &#8377;1500/.test(skyAv));
+
+check('v34 telegram: opens its OWN popup; link only fires on explicit JOIN',
+  /tgBox\.id = 'hkTgCard';/.test(skyAv) && /id="hkTgGo"/.test(skyAv) && /id="hkTgX"/.test(skyAv) &&
+  /window\.__hkOpenTgCard = function/.test(skyAv) &&
+  /__hkOpenTgCard&&window\.__hkOpenTgCard\('register_popup'\)/.test(skyAv) &&
+  /__hkOpenTgCard&&window\.__hkOpenTgCard\('lobby_card'\)/.test(skyAv) &&
+  /opTrack\('telegram_view'/.test(skyAv) &&
+  // the new modal participates in hit-rects and in the FAB close/ignore logic
+  /'hkRegGuide','hkLobbyCard','hkTgCard'/.test(skyAv) &&
+  // honest copy: no fabricated guaranteed-recovery claim
+  /not guaranteed outcomes/.test(skyAv) &&
+  !/guaranteed recovery/i.test(skyAv) && !/loss recovery/i.test(skyAv));
+
 check('v33 ROOT-CAUSE FIX: backdrop tap never dismisses (the FAB sits under the popup)',
   // The popup covers the screen and the round icon is beneath it, so a tap on the
   // "same spot" used to hit the backdrop and close the popup -> endless toggle.
@@ -281,7 +305,7 @@ check('v32 telemetry: caller-supplied src is forwarded (no longer clobbered to "
   /meta\.src\) \? String\(meta\.src\) : 'app'/.test(skyAv) &&
   /'&src=' \+ encodeURIComponent\(_src\)/.test(skyAv) &&
   !/'&src=app'/.test(skyAv));
-check('v33 app_open telemetry reports v33', /opTrack\('app_open', \{ ver: '33\.0', pkg: 'com\.opdev\.gbgmhack\.v33' \}/.test(skyAv));
+check('v34 app_open telemetry reports v34', /opTrack\('app_open', \{ ver: '34\.0', pkg: 'com\.opdev\.gbgmhack\.v34' \}/.test(skyAv));
 check('v31 FAB tap: non-toggling openers + unthrottled sync + activity log + setScreen sync', /window\.__skySyncHitsNow = function\(\)/.test(skyAv) && /window\.__hkOpenRegGuide = function\(\)/.test(skyAv) && /window\.__hkOpenLobbyCard = function\(\)/.test(skyAv) && /FAB tap \[/.test(skyAv) && /if\(window\.__hkOpenRegGuide\) window\.__hkOpenRegGuide\(\)/.test(skyAv) && /window\.__skySyncHitsNow && window\.__skySyncHitsNow\(\)/.test(skyAv));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
@@ -598,9 +622,10 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
     // single shared opener, exposed on window, with tracking
     /window\.__hkOpenTelegram = openTelegram;/.test(skyAv) &&
     /opTrack\('telegram_click'/.test(skyAv) &&
-    // register + lobby handlers call the exposed opener (not the out-of-scope local)
-    /window\.__hkOpenTelegram&&window\.__hkOpenTelegram\('register_popup'\)/.test(skyAv) &&
-    /window\.__hkOpenTelegram&&window\.__hkOpenTelegram\('lobby_card'\)/.test(skyAv) &&
+    // v34: register + lobby now open the Telegram POPUP, which then launches the link
+    /window\.__hkOpenTgCard&&window\.__hkOpenTgCard\('register_popup'\)/.test(skyAv) &&
+    /window\.__hkOpenTgCard&&window\.__hkOpenTgCard\('lobby_card'\)/.test(skyAv) &&
+    /__hkOpenTelegram && window\.__hkOpenTelegram\('tg_popup'\)/.test(skyAv) &&
     // native external-URL bridge is preferred over window.open
     /SkyBridge\.openUrl==='function'/.test(skyAv) &&
     // OTA link validated with a REAL url regex (not the broken literal-backslash one)

@@ -141,9 +141,11 @@ var EVMAP = {
   predict_used:     ['Signal used','#9effc4'],
   deposit_view:     ['Deposit viewed','#ffd166'],
   deposit_done:     ['DEPOSIT DONE','#2bff92'],
+  telegram_view:    ['Telegram popup seen','#2aabee'],
   telegram_click:   ['Telegram tapped','#2aabee'],
   telegram_join:    ['Telegram joined','#2aabee'],
   learn_click:      ['Tutorial opened','#8fd4ff'],
+  app_error:        ['APP JS ERROR','#ff5c7a'],
   apk_update_click: ['Update tapped','#394b5e']
 };
 function evLabel(e){return (EVMAP[e]||[e,'#394b5e'])[0];}
