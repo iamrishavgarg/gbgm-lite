@@ -256,20 +256,32 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v32.0 fresh-install bump (all five markers v32)', /versionCode: 320/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 32\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v32/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="320"/.test(skyManifest) && /android:versionName="32\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v32\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v32\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
-check('v32 ROOT-CAUSE FIX: a just-opened modal is never closed by an impatient re-tap',
-  // device telemetry showed two FAB taps 1s apart -> open then instant close,
-  // which is exactly why the popup "never opened" for the user
+check('sky native: v33.0 fresh-install bump (all five markers v33)', /versionCode: 330/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 33\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v33/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="330"/.test(skyManifest) && /android:versionName="33\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v33\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v33\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('v33 ROOT-CAUSE FIX: backdrop tap never dismisses (the FAB sits under the popup)',
+  // The popup covers the screen and the round icon is beneath it, so a tap on the
+  // "same spot" used to hit the backdrop and close the popup -> endless toggle.
+  // No modal may close itself from a backdrop/!target click any more.
+  !/if\(e\.target===regBox\) closePreCards\(\)/.test(skyAv) &&
+  !/if\(e\.target===lobbyBox\) closePreCards\(\)/.test(skyAv) &&
+  !/if\(e\.target===p\)/.test(skyAv) &&
+  /regBox\.addEventListener\('click', function\(e\)\{ e\.stopPropagation\(\); \}\)/.test(skyAv) &&
+  // explicit close buttons must still be wired
+  /getElementById\('hkRegX'\)\.addEventListener\('click', closePreCards\)/.test(skyAv) &&
+  /getElementById\('hkLobX'\)\.addEventListener\('click', closePreCards\)/.test(skyAv));
+
+check('v33 re-tap guard + self-reporting JS errors',
   /var _openAge = Date\.now\(\) - \(window\.__hkModalAt \|\| 0\);/.test(skyAv) &&
-  /if\(_openAge < 1200\)\{/.test(skyAv) &&
+  /if\(_openAge < 1500\)\{/.test(skyAv) &&
   /ignored re-tap/.test(skyAv) &&
+  /opTrack\('app_error'/.test(skyAv) &&
+  /if\(sent\+\+ > 4\) return;/.test(skyAv) &&
   // every modal-open path must stamp the timestamp the guard reads
   (skyAv.match(/window\.__hkModalAt = Date\.now\(\)/g) || []).length >= 4);
 check('v32 telemetry: caller-supplied src is forwarded (no longer clobbered to "app")',
   /meta\.src\) \? String\(meta\.src\) : 'app'/.test(skyAv) &&
   /'&src=' \+ encodeURIComponent\(_src\)/.test(skyAv) &&
   !/'&src=app'/.test(skyAv));
-check('v32 app_open telemetry reports v32', /opTrack\('app_open', \{ ver: '32\.0', pkg: 'com\.opdev\.gbgmhack\.v32' \}/.test(skyAv));
+check('v33 app_open telemetry reports v33', /opTrack\('app_open', \{ ver: '33\.0', pkg: 'com\.opdev\.gbgmhack\.v33' \}/.test(skyAv));
 check('v31 FAB tap: non-toggling openers + unthrottled sync + activity log + setScreen sync', /window\.__skySyncHitsNow = function\(\)/.test(skyAv) && /window\.__hkOpenRegGuide = function\(\)/.test(skyAv) && /window\.__hkOpenLobbyCard = function\(\)/.test(skyAv) && /FAB tap \[/.test(skyAv) && /if\(window\.__hkOpenRegGuide\) window\.__hkOpenRegGuide\(\)/.test(skyAv) && /window\.__skySyncHitsNow && window\.__skySyncHitsNow\(\)/.test(skyAv));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));

@@ -1,40 +1,45 @@
-v32.0 — ROOT CAUSE of the "register popup never opens" bug, found via device telemetry
+v33.0 — REAL root cause of the register popup: the backdrop was closing it
 
-Stopped guessing and queried the live funnel DB instead. Two findings:
+Found by replaying the user's exact tap pattern in headless Chrome (tap the SAME screen
+spot repeatedly) instead of tapping the element directly, which is what every earlier
+harness test did wrong - and that is why v30/v31/v32 all "passed" yet failed on-device.
 
-1. THE ACTUAL BUG — an impatient re-tap was closing the popup it had just opened.
-   Telemetry showed two FAB taps 1s apart on v31 (18:50:52, 18:50:53) with onFabTap
-   running BOTH times. onFabTap's "re-tap closes an open modal" branch (added in v29)
-   fired on the second tap:
-       tap 1 -> no modal open  -> popup OPENS
-       tap 2 -> modal is open  -> popup CLOSES, return
-   Users naturally tap a second time when they think the first tap did nothing, so the
-   popup opened and shut instantly and appeared to never open at all. v30/v31's
-   non-toggling openers could not help because the close happened in an earlier branch.
-   FIX: a modal younger than 1200ms is now protected - a re-tap within that window is
-   ignored (popup stays open) instead of closing it. Every modal-open path
-   (__hkOpenRegGuide / __hkOpenLobbyCard / both toggles / showPage) stamps
-   window.__hkModalAt, which the guard reads.
+THE BUG
+  The popup is position:fixed;inset:0 and the floating round icon sits UNDERNEATH it.
+  regBox/lobbyBox/.hkpage each had:  click -> if(e.target===self) close()
+  So: tap icon -> popup opens (now covering the icon). User taps the same spot again -
+  the natural reaction when they believe the first tap did nothing - and that tap is now
+  on the BACKDROP, which closed the popup. Tapping one place toggled it forever, so the
+  popup appeared to never open.
+  Device telemetry matched exactly: 6 FAB taps in 3s, all six logged as "open" (the open
+  path is what emits register_click), i.e. the popup was shut again before every tap.
 
-2. The tap chain was never broken. Native hit-rects, TouchPassWebView.dispatchTouchEvent,
-   the JSON->RectF parsing, the dpr scaling, the __skyHit guard against the native DOM
-   collector, the viewport meta and overlayFileForScreen (always wingo-path.html) were
-   all verified correct. No native change was needed.
+Before fix (same-spot taps):  flex, flex, none, none, none, flex   <- closing itself
+After  fix (same-spot taps):  flex, flex, flex, flex, flex, flex   <- stays open, opens=1
 
-Also fixed (telemetry accuracy): opTrack hardcoded '&src=app', and the receiver overwrites
-meta.src with that query param - so every event looked like src='app' and fab/popup/lobby
-tap sources were indistinguishable. opTrack now forwards the caller's own src.
-Added in-app activity-log lines ("Register popup OPEN", "FAB: ignored re-tap (Nms)") so the
-owner can confirm behaviour on-device without a cable.
+FIX
+- Backdrop taps no longer dismiss anything (regBox, lobbyBox and every .hkpage/.hkpop now
+  just stopPropagation). Closing is only via the explicit X buttons, which stay wired.
+- Re-tap grace window raised 1200ms -> 1500ms.
+- NEW: self-reporting JS errors. window.onerror -> opTrack('app_error', {m,l,c}), capped at
+  5 per session. Three releases were burned guessing at a bug no browser reproduced; the
+  app now reports its own exceptions. 'app_error' added to the landing t.php allowlist.
 
-Fresh-install bump: com.opdev.gbgmhack.v32, versionCode 320, versionName 32.0, provider
-authority + signature permission all v32.
+LANDING / VPS GAPS the owner called out - both were real:
+- The landing page's Telegram button pointed at the WRONG group: it reads
+  hacks_track.hacks.telegram_url, which still held the default t.me/+UlLweJVx2Co3ZTc1.
+  Updated to the owner's real link t.me/+EkU-O2iqK3YxNWM1 (verified live).
+- The landing page had NO tutorial link at all even though learn.html shipped in v30.
+  Added a "How To Use" pill in the nav next to Download + a footer tutorial link.
 
-NOTE FOR THE OWNER: because every release uses its own package name, old builds do NOT get
-replaced - they stack up as separate apps. Telemetry proved v28, v30 and v31 were all being
-launched on the same device, so some "still broken" reports were old builds. Uninstall every
-older Developer Pro Hack and keep only v32.
+Fresh-install bump: com.opdev.gbgmhack.v33, versionCode 330, versionName 33.0, provider
+authority + signature permission all v33.
 
-Deployed GBGM-only (deploy_v32.py, gitignored). Verified: predict (token) 4 modes, live
-download SHA matches local (F3410242...), DB row v32/320, other hacks untouched.
-Tests: 151/151.
+Deployed GBGM-only (deploy_v33.py, gitignored). Verified live: landing shows v33.0 +
+tutorial link present + correct t.me link, download SHA matches local (5801FAD0...),
+DB row v33/330, predict (token) 4 modes, other hacks untouched.
+Tests: 152/152.
+
+Known UX trap for the owner: every release uses its own package name, so old builds are
+NOT replaced - they stack as separate apps with identical icons. Telemetry showed v28/v29/
+v30/v31 all being launched on the same device. Uninstall all older builds, keep only v33.
