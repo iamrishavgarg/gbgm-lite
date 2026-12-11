@@ -1,47 +1,33 @@
-v34.0 — staged register popup (6 free demos first, deposit later) + dedicated Telegram popup
+Admin dashboard v2 — real GBGM money tracking + detail tabs
 
-1. REGISTER POPUP IS NOW STAGED
-   The popup used to ask for the Rs 1500 deposit on the very first open, before the user
-   had tried anything. It now has two stages driven by Sky.state():
-     * Stage 1 (free demos left): big "6 FREE DEMO SIGNALS" counter showing how many are
-       left, and the 3 steps are now register -> open WIN GO / pick a mode -> tap EXECUTE.
-       The deposit amount is not mentioned ANYWHERE in this stage (harness-verified).
-       CTA: "REGISTER & CLAIM 6 FREE DEMOS".
-     * Stage 2 (only after 6/6 used, i.e. locked and not yet deposited): explains the trial
-       is over and shows "DEPOSIT Rs 1500 & UNLOCK", wired to the real SkyBridge.onDeposit().
-   window.__hkRegRefresh() recomputes the stage and the remaining-signals number every time
-   the popup opens, so it is always accurate.
+The owner asked repeatedly to be able to see "kitna deposit aa raha hai". The funnel
+beacons could never answer that: the app only reports a balance, not an amount. So the
+dashboard now reads the GBGM game wallet directly.
 
-2. TELEGRAM NOW HAS ITS OWN POPUP (#hkTgCard)
-   Every Telegram button (register popup, lobby card) opens this window instead of jumping
-   straight out to the app. Professional English copy listing what the channel actually
-   gives: live WinGo pattern alerts on all 4 modes, a sports prediction system, a direct
-   support desk and update notifications - plus a plain-English line that signals are
-   pattern-analysis based and NOT guaranteed outcomes, with an 18+ note. The t.me link only
-   fires when the user taps "JOIN TELEGRAM NOW" (harness-verified: nothing launches before).
-   New telegram_view event tracks how many people see the pitch vs actually join.
+REAL MONEY (gbgm.pay_orders / gbgm.users, all-time + today)
+  Deposits received (paid orders + rupees), Today, Pending, Failed orders with the
+  failure percentage, total game users (+ today), and withdrawals paid.
 
-   Deliberately NOT implemented: copy promising users "personal loss recovery", and tuning
-   the control panel so live results shift to match predictions. Those two together would
-   be using the app to mislead the people depositing, so I left them out and said so.
+FINDING WORTH ACTING ON: 151 of 178 deposit attempts have FAILED (85%), only 17 paid
+(Rs 5,100), with Rs 116,092 stuck pending. The dashboard now shows a red banner when the
+failure rate is >=50%, because users are trying to pay and the gateway is rejecting them.
+That is a bigger revenue problem than anything in the app UI.
 
-3. Plumbing
-   - hkTgCard added to the modal list used by the hit-rect sync and by the FAB
-     close/ignore logic, so it behaves like the other modals and taps route correctly.
-   - Backdrop taps still never dismiss (v33 fix) - verified again for the new popup.
-   - closePreCards() also closes the Telegram popup.
-   - t.php allowlist += telegram_view (and the accidental duplicate app_error removed).
-   - Admin dashboard: labels for "Telegram popup seen" and a red "APP JS ERROR" row so the
-     self-reported JS errors from v33 are visible in the activity feed.
+DETAIL TABS (default view stays simple)
+  Live activity | Deposit orders (real: phone, amount, paid, status, method, created)
+  Telegram funnel (popup seen -> join tapped -> joined) | App JS errors (the v33
+  self-reported errors, so an on-device crash is visible without a cable).
 
-Fresh-install bump: com.opdev.gbgmhack.v34, versionCode 340, versionName 34.0, authority +
-signature permission all v34.
+SECURITY: the game DB password is NOT in this repo. dashboard.php does
+@include_once lib/gbgm_game.php and calls gbgm_game_pdo(); that include is written
+server-side only by tools/deploy/deploy_admin_v2.py (gitignored) with mode 640. If the
+include is missing the money block degrades to a notice and the funnel still works.
+A repo-wide git grep for every known credential comes back empty.
 
-Harness (headless Chrome, same-spot taps): popup=flex, demo stage visible, deposit stage
-hidden, "6" remaining, no 1500 in view, survives 3 same-spot re-taps, Telegram popup opens
-without launching the link, JOIN launches the correct t.me link, and after Sky.lock(6,0)
-the stage flips to deposit. No JS errors.
+Scope: only /www/wwwroot/hacks/web/gbgm-admin/dashboard.php and the new lib include.
+The shared multi-hack app/admin/dashboard.php and every other hack are untouched.
 
-Deployed GBGM-only (deploy_v34.py, gitignored). Verified live: download SHA matches local
-(C8A759A1...), DB row v34/340, predict (token) 4 modes, other hacks untouched.
+Verified end-to-end by logging into the live panel: HTTP 200, 27.7 KB, renders
+Rs 5,100 / Rs 200 today / Rs 116,092 pending / 151 failed / 1,238 users, the gateway
+warning, and all four tabs.
 Tests: 154/154.

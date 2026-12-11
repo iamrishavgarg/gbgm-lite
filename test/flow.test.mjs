@@ -673,13 +673,22 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
              /BIG/.test(L) && /SMALL/.test(L) && /GREEN/.test(L) && /VIOLET/.test(L) &&
              /1500/.test(L) && /t\.me\//.test(L); })());
 
-  check('v30 admin: simple GBGM-only funnel dashboard (self-contained, reads shared API)',
+  check('admin dashboard: GBGM-only, real money from game DB + funnel + tabs, no secrets in repo',
     (() => { const D = fs.readFileSync(ROOT + '/server/gbgm-admin/dashboard.php', 'utf8');
       return /\$HACK_SLUG\s*=\s*'gbgm-wingo'/.test(D) &&
              /require_admin\(\)/.test(D) &&
+             // app/landing funnel via the GBGM-locked API
              /\/api\?a='\+a/.test(D) && /getJSON\('summary'/.test(D) && /getJSON\('recent'/.test(D) &&
-             /Conversion Funnel/.test(D) && /Live Activity Feed/.test(D) &&
-             /Entered Game/.test(D) && /card\('Deposits'/.test(D) && /card\('Telegram'/.test(D) &&
+             /Conversion funnel/.test(D) && /Live activity feed/.test(D) &&
+             /card\('Entered game'/.test(D) && /card\('Telegram'/.test(D) &&
+             // REAL money from the game wallet + the high-failure warning
+             /pay_orders/.test(D) && /dep_paid_amt/.test(D) && /dep_fail_n/.test(D) &&
+             /Payment gateway is failing most deposits/.test(D) &&
+             // detail tabs
+             /data-tab="deps"/.test(D) && /data-tab="tg"/.test(D) && /data-tab="err"/.test(D) &&
+             // game DB creds must come from a server-only include, never the repo
+             /gbgm_game_pdo/.test(D) && /@include_once/.test(D) &&
+             !/gQuV2|new PDO\(/.test(D) &&
              // must NOT re-include / overwrite the shared multi-hack dashboard
              !/require.*app\/admin\/dashboard\.php/.test(D); })());
 
