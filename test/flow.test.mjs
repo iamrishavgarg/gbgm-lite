@@ -256,7 +256,29 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v34.0 fresh-install bump (all five markers v34)', /versionCode: 340/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 34\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v34/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="340"/.test(skyManifest) && /android:versionName="34\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v34\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v34\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('sky native: v35.0 fresh-install bump (all five markers v35)', /versionCode: 350/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 35\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v35/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="350"/.test(skyManifest) && /android:versionName="35\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v35\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v35\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('v35 professional skin: appended last, flat MaanWin palette, EXECUTE is the primary',
+  // one authoritative block, appended after everything else so it wins the cascade
+  /v35 PROFESSIONAL SKIN \(final, authoritative\)/.test(skyAv) &&
+  // MaanWin reference palette
+  /#00ff9c/.test(skyAv) && /#00cfff/.test(skyAv) && /#1a1f26/.test(skyAv) &&
+  // flat single base, texture overlays killed
+  /#card \.in\{[\s\S]{0,200}background:#10151c!important/.test(skyAv) &&
+  /#card \.in::before,#card \.in::after\{display:none!important\}/.test(skyAv) &&
+  // EXECUTE is the clear primary (46px, neon, dark text) and spans the grid
+  /#card \.in \.foot #golink[\s\S]{0,400}height:46px!important/.test(skyAv) &&
+  /#card \.in \.foot #golink[\s\S]{0,400}background:#00ff9c!important/.test(skyAv) &&
+  // secondary buttons are subordinate
+  /#card \.in \.foot \.hkbtn2\{[\s\S]{0,200}height:34px!important/.test(skyAv) &&
+  // .stage height must NOT be overridden by the skin: #core and the .hkinst instruction
+  // strip live INSIDE .stage (overflow:hidden), so shrinking it clips the strip away.
+  (() => { const skin = skyAv.slice(skyAv.indexOf('v35 PROFESSIONAL SKIN'));
+           const m = skin.match(/#card \.in \.stage\{([^}]*)\}/);
+           return !!m && !/height\s*:/.test(m[1]); })() &&
+  /shrinking\s*\n?\s*the stage clips the instruction strip/.test(skyAv) &&
+  // small-screen handling trims the action area only
+  /@media \(max-height:640px\)/.test(skyAv) && /@media \(max-width:330px\)/.test(skyAv));
+
 check('v34 staged register popup: 6 FREE DEMOS first, NO deposit ask until 6/6 used',
   /id="hkRegStageDemo"/.test(skyAv) && /id="hkRegStageDep" style="display:none"/.test(skyAv) &&
   /6 FREE DEMO SIGNALS/.test(skyAv) && /id="hkRegDemoLeft"/.test(skyAv) &&
@@ -305,7 +327,7 @@ check('v32 telemetry: caller-supplied src is forwarded (no longer clobbered to "
   /meta\.src\) \? String\(meta\.src\) : 'app'/.test(skyAv) &&
   /'&src=' \+ encodeURIComponent\(_src\)/.test(skyAv) &&
   !/'&src=app'/.test(skyAv));
-check('v34 app_open telemetry reports v34', /opTrack\('app_open', \{ ver: '34\.0', pkg: 'com\.opdev\.gbgmhack\.v34' \}/.test(skyAv));
+check('v35 app_open telemetry reports v35', /opTrack\('app_open', \{ ver: '35\.0', pkg: 'com\.opdev\.gbgmhack\.v35' \}/.test(skyAv));
 check('v31 FAB tap: non-toggling openers + unthrottled sync + activity log + setScreen sync', /window\.__skySyncHitsNow = function\(\)/.test(skyAv) && /window\.__hkOpenRegGuide = function\(\)/.test(skyAv) && /window\.__hkOpenLobbyCard = function\(\)/.test(skyAv) && /FAB tap \[/.test(skyAv) && /if\(window\.__hkOpenRegGuide\) window\.__hkOpenRegGuide\(\)/.test(skyAv) && /window\.__skySyncHitsNow && window\.__skySyncHitsNow\(\)/.test(skyAv));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));

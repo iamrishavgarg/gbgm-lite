@@ -1,33 +1,45 @@
-Admin dashboard v2 — real GBGM money tracking + detail tabs
+v35.0 — professional panel skin (MaanWin reference palette), layout hierarchy fixed
 
-The owner asked repeatedly to be able to see "kitna deposit aa raha hai". The funnel
-beacons could never answer that: the app only reports a balance, not an amount. So the
-dashboard now reads the GBGM game wallet directly.
+WHY THE PANEL LOOKED UNFINISHED
+Measured it instead of guessing: the overlay had accumulated 849 !important declarations
+across 160 #card blocks from successive patches. The card width had been redefined four
+times (312 -> 430 -> 430 -> 298px), .in's background three times and the footer four times.
+Net effect was a 298px panel dominated by a 250px radar with a 36px EXECUTE button - the
+hierarchy was inverted, which is exactly why "EXECUTE wala aisa nahi dikhta hai".
 
-REAL MONEY (gbgm.pay_orders / gbgm.users, all-time + today)
-  Deposits received (paid orders + rupees), Today, Pending, Failed orders with the
-  failure percentage, total game users (+ today), and withdrawals paid.
+REFERENCE
+Pulled the owner's MaanWin build off the VPS (read-only; that hack is out of scope and was
+not modified). It is a native Compose app so there is no CSS to lift, but its resources
+give the design language: neon_green #00ff9c, neon_blue #00cfff, neon_red #ff3b3b,
+neon_yellow #ffe600, btn_dark #1a1f26 - flat neon on dark slate, no competing gradients.
 
-FINDING WORTH ACTING ON: 151 of 178 deposit attempts have FAILED (85%), only 17 paid
-(Rs 5,100), with Rs 116,092 stuck pending. The dashboard now shows a red banner when the
-failure rate is >=50%, because users are trying to pay and the gateway is rejecting them.
-That is a bigger revenue problem than anything in the app UI.
+WHAT CHANGED (presentation only - no IDs, markup or JS touched)
+Rather than untangle 849 overrides and risk the engine, one authoritative skin block is
+appended LAST so it wins the cascade:
+  * single flat base #10151c; the stacked ::before/::after texture overlays are disabled
+  * header bar and mode pills become a clean segmented control (active = neon green)
+  * EXECUTE is now unmistakably the primary action: full width, 46px, flat #00ff9c with
+    dark bold text; DEMO/DEPOSIT drop to 34px subordinate pills; Telegram is a quiet
+    full-width outline in neon blue
+  * consistent 11px gutter and vertical rhythm throughout
+  * media queries for short (<=640px) and narrow (<=330px) screens trim only the action
+    area, never the stage
 
-DETAIL TABS (default view stays simple)
-  Live activity | Deposit orders (real: phone, amount, paid, status, method, created)
-  Telegram funnel (popup seen -> join tapped -> joined) | App JS errors (the v33
-  self-reported errors, so an on-device crash is visible without a cable).
+IMPORTANT TRAP FOUND AND AVOIDED
+My first attempt shrank .stage from 250px to 150px to de-emphasise the radar. Measuring in
+headless Chrome showed that broke the panel: #core - which holds the number readout, #msg,
+#patRow AND the .hkinst instruction strip - lives INSIDE .stage, and .stage is
+overflow:hidden, so the instruction strip was clipped off the panel entirely. The skin now
+restyles the stage surface only and never sets its height; a comment and a test assertion
+lock that in so it is not re-broken.
 
-SECURITY: the game DB password is NOT in this repo. dashboard.php does
-@include_once lib/gbgm_game.php and calls gbgm_game_pdo(); that include is written
-server-side only by tools/deploy/deploy_admin_v2.py (gitignored) with mode 640. If the
-include is missing the money block degrades to a notice and the funnel still works.
-A repo-wide git grep for every known credential comes back empty.
+VERIFIED (headless Chrome, 360x640 and 412x915)
+instruction strip inside the stage and visible, no stage/footer overlap, card fits both
+viewports in width and height, EXECUTE taller than the secondary buttons, zero JS errors.
 
-Scope: only /www/wwwroot/hacks/web/gbgm-admin/dashboard.php and the new lib include.
-The shared multi-hack app/admin/dashboard.php and every other hack are untouched.
+Fresh-install bump: com.opdev.gbgmhack.v35, versionCode 350, versionName 35.0, authority +
+signature permission all v35.
 
-Verified end-to-end by logging into the live panel: HTTP 200, 27.7 KB, renders
-Rs 5,100 / Rs 200 today / Rs 116,092 pending / 151 failed / 1,238 users, the gateway
-warning, and all four tabs.
-Tests: 154/154.
+Deployed GBGM-only (deploy_v35.py, gitignored). Verified live: landing v35.0, download SHA
+matches local (C6779743...), DB row v35/350, predict (token) 4 modes, other hacks untouched.
+Tests: 155/155.
