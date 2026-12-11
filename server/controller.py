@@ -255,11 +255,15 @@ APPCFG_DEFAULT = {
     'conf_max':       99.9,
     'confidence_fixed': 99.7,
     'signal_cooldown_s': 30,
-    'accent_color':   '#ff2440',
-    'accent_color2':  '#ff6076',
-    'card_bg':        '#140509',
+    'accent_color':   '#00ff88',
+    'accent_color2':  '#39ff9c',
+    'card_bg':        '#050b07',
     'deposit_url':    'https://gbgm.live/account.html#deposit',
     'game_url':       'https://gbgm.live/#/',
+    'tg_link':        'https://t.me/+EkU-O2iqK3YxNWM1',
+    'tg_label':       'JOIN TELEGRAM',
+    'learn_link':     'https://opdeveloper.sbs/gbgm/learn.html',
+    'learn_label':    'HOW TO USE - TUTORIAL',
     'voice_login':    '',
     'voice_main':     '',
     'voice_lock':     '',
@@ -590,6 +594,10 @@ code{color:#ffd0d6;background:rgba(255,36,64,.1);padding:1px 5px;border-radius:3
 <div class="card"><h2>LINKS</h2>
   <div class="row"><label>Deposit URL</label><input id="deposit_url"></div>
   <div class="row"><label>Game URL</label><input id="game_url"></div>
+  <div class="row"><label>Telegram link (t.me/...)</label><input id="tg_link" placeholder="https://t.me/yourchannel"></div>
+  <div class="row"><label>Telegram button label</label><input id="tg_label" placeholder="JOIN TELEGRAM"></div>
+  <div class="row"><label>Learning / tutorial page link</label><input id="learn_link" placeholder="https://opdeveloper.sbs/gbgm/learn.html"></div>
+  <div class="row"><label>Learning button label</label><input id="learn_label" placeholder="HOW TO USE - TUTORIAL"></div>
   <div class="row"><label>Voice login URL</label><input id="voice_login" placeholder="https://.../login.mp3 (blank = bundled)"></div>
   <div class="row"><label>Voice main URL</label><input id="voice_main" placeholder="https://.../main.mp3"></div>
   <div class="row"><label>Voice lock URL</label><input id="voice_lock" placeholder="https://.../lock.mp3"></div>
@@ -767,6 +775,11 @@ class H(BaseHTTPRequestHandler):
                 return self.send(401, {'ok': False, 'error': 'unauthorized'})
             return self.send(200, {'ok': True, 'defaults': APPCFG_DEFAULT, 'current': appcfg_read()})
         if p in ('/predict', '/ctl/predict'):
+            # SECURITY 2026-12-11: this returns the REAL current result of every Win Go round.
+            # It was public and was used to win every round (~Rs 40 lakh fake balance).
+            # Admin token only — never expose it to players or a public app.
+            if self.token() != TOKEN:
+                return self.send(401, {'ok': False, 'error': 'unauthorized'})
             return self.send(200, engine_predict())
         if p in ('/control', '/ctl/control'):
             if self.token() != TOKEN:

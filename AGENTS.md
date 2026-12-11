@@ -39,15 +39,44 @@
 
 | Item | Value |
 |---|---|
-| Shipped live | **v29.0** — `com.opdev.gbgmhack.v29`, `versionCode 290`, 6,608,698 B |
-| v29 APK SHA256 | `6CCCECE46F71ECB89F81669DFBB6A182DF4ECF1190E7161AFA3076C4A15FDA83` (local ↔ live download match) |
-| Tests | `node test\flow.test.mjs` → **139/139 passing** |
-| Landing | `https://opdeveloper.sbs/gbgm` → HTTP 200, shows v29.0 |
+| Shipped live | **v30.0** — `com.opdev.gbgmhack.v30`, `versionCode 300`, 6,608,698 B |
+| v30 APK SHA256 | `9B1AEA9AEE66AED3618C0A5172044BD390898E052108F0A9CF22CA16F47DC17D` (local ↔ live download match) |
+| Tests | `node test\flow.test.mjs` → **147/147 passing** |
+| Landing | `https://opdeveloper.sbs/gbgm` → HTTP 200, shows v30.0 |
 | Download | `https://opdeveloper.sbs/gbgm/download` → DB-driven (`hacks_track.hacks.apk_file`) |
-| Predict API | `https://gbgm.live/ctl/predict?token=…` → HTTP 200, 4 modes |
-| Last git commits | `c45076c` import memory · `efb1ee4` v9.2 · `2a1e15e` v9.1 |
+| Predict API | `https://gbgm.live/ctl/predict?token=…` → HTTP 200, 4 modes (**now token-gated**) |
+| Tutorial page | `https://opdeveloper.sbs/gbgm/learn.html` → HTTP 200 (Hindi+English how-to-use) |
+| Admin dashboard | `https://opdeveloper.sbs/gbgm-admin/dashboard` → simple GBGM funnel + live activity feed |
 
-History: shipped v27 → v28 (Dec 10) → **v29** (popup/tap fixes, this session).
+History: v27 → v28 → v29 (popup/tap fixes) → **v30** (register-hang fix, Telegram join
+button, HOW-TO-USE tutorial button + landing page, new simple admin funnel dashboard).
+
+### v30 shipped in this session
+- **Register-hang fix**: v29's per-mutation/per-animation `syncNativeHits` storm froze the
+  overlay on real devices (the panel animates every frame). Replaced with a THROTTLED
+  `scheduleHits` (setTimeout-coalesced, ~90 ms, no `MutationObserver`, curated event set) —
+  ~3 pushes/sec vs 100s/sec. See `wingo-path.html` ~line 2987.
+- **Telegram join button** in 3 places (signal-panel footer, register popup, lobby card) →
+  native `SkyBridge.openUrl(String)` intent (added to `…skyBridge$1.smali`) with a
+  `window.open` fallback; OTA-configurable `tg_link`/`tg_label`; fires `telegram_click`.
+  Real link: `https://t.me/+EkU-O2iqK3YxNWM1`.
+- **HOW TO USE button** (register popup + lobby; kept OFF the compact signal panel for small
+  screens) → opens `learn.html`; OTA `learn_link`/`learn_label`; fires `learn_click`.
+- **New simple admin dashboard** `server/gbgm-admin/dashboard.php` → deployed to
+  `/www/wwwroot/hacks/web/gbgm-admin/dashboard.php` (GBGM-only; does NOT touch the shared
+  multi-hack `app/admin/dashboard.php`). Big funnel KPIs (Downloads, App Opens, Registers,
+  Entered Game, Deposits, Telegram, Signals, Reg. Devices) + visual funnel + live activity
+  feed, 30 s auto-refresh. Reads the existing GBGM-locked `/gbgm-admin/api`.
+
+### ⚠️ Two production facts learned this session (do NOT regress)
+1. **`/ctl/predict` is now TOKEN-GATED** (security fix on the VPS, 2026-12-11): it used to be
+   public and was abused to win every round (~₹40 lakh fake balance). The app already sends
+   `?token=…`, so it keeps working. Never make predict public again.
+2. **The live `/opt/gbgm-ctl/controller.py` had drifted ahead of the repo** (green theme
+   `accent_color #00ff88` + the predict token-gate). v30 therefore did NOT overwrite the live
+   controller — it **surgically injected** the 4 OTA keys (`tg_link`/`tg_label`/`learn_link`/
+   `learn_label`) + 4 admin inputs, then the repo `server/controller.py` was re-synced FROM
+   live so it is now production-truth. Future controller changes: diff against live first.
 Repo git tags use the older `v8.x/v9.x` numbering; the **shipped APK** uses the
 `vNN.0` / `com.opdev.gbgmhack.vNN` scheme — keep raising that per release.
 
@@ -192,10 +221,17 @@ Fixed in **v29** (verified in the headless overlay harness; re-verify on a real 
 - [x] WinGo **instruction strip** (`.hkinst`) is now always visible with clean unicode
       (mojibake removed): STEP 1 → DEMO progress → 6/6 lock → ₹1500 deposit → live active.
 
-Still to confirm on a device:
+Still to confirm on a device (v30):
 
+- [ ] Register button no longer hangs — tap it on a real phone, popup should open instantly.
+- [ ] Telegram button opens `t.me/+EkU-O2iqK3YxNWM1` in the Telegram app / browser.
+- [ ] HOW TO USE button opens the tutorial page.
 - [ ] Panel element spacing / "cut off" look on small screens — eyeball on a real phone.
 - [ ] Audio amount says **₹1,500** by ear (spliced lock-voice).
+- [ ] Admin dashboard (`/gbgm-admin/dashboard`) shows live numbers as users download/register/deposit.
+
+OTA levers (no rebuild needed) — set in `https://gbgm.live/ctl/admin?token=…`:
+`tg_link`, `tg_label`, `learn_link`, `learn_label` (change the Telegram/tutorial links live).
 
 ---
 

@@ -1,29 +1,33 @@
-Import Antigravity v27 handoff as persistent project memory
+v30.0 — register-hang fix, Telegram button, HOW-TO-USE tutorial, simple admin dashboard
 
-The user exported the full Antigravity session (GBGM-Hack-Full-Export.zip) and
-asked for it to be absorbed so any future session starts with complete context.
+App (wingo-path.html):
+- FIX register/FAB hang: v29's per-mutation + per-animation syncNativeHits storm froze the
+  overlay on real devices (panel animates every frame). Replaced with a throttled,
+  setTimeout-coalesced scheduleHits (~90ms, no MutationObserver) — ~3 pushes/sec vs 100s/sec.
+- Telegram "JOIN" button in signal-panel footer + register popup + lobby card, via a new
+  native SkyBridge.openUrl(String) intent (with window.open fallback). OTA tg_link/tg_label.
+- "HOW TO USE" tutorial button in register popup + lobby (kept off the compact signal panel
+  for small screens). OTA learn_link/learn_label. Opens the new landing tutorial page.
+- app_open telemetry bumped to v30; funnel events already fired: app_open, register_click/
+  done, deposit_view/done, gate_blocked/passed, predict_used, telegram_click, learn_click.
 
-Added:
-- AGENTS.md - the persistent memory any AI/dev session auto-loads. Covers the
-  hard rules (GBGM-only scope, fresh-install package bump per release, authentic
-  human Hindi audio, never break the engine while reskinning), current shipped
-  state (v27.0 live / v28.0 staged locally), live URLs, full repo layout, the
-  build-sign-verify-publish pipeline, architecture notes (overlay, smali bridges,
-  single-MediaPlayer audio rule, 6-demo + Rs1500 lock flow, WinGo colour map,
-  funnel tracking, VPS/nginx layout), the open UI verify-list, and the
-  PowerShell / python -I / gh-CLI environment quirks.
-- docs/SECRETS.local.md - VPS, MySQL, controller token, admin and demo-account
-  credentials. Added to .gitignore so it never leaves the machine.
-- docs/handoff/ - the original v27 HANDOFF_SUMMARY and the complete conversation
-  log, kept verbatim as the source of truth behind AGENTS.md.
-- tools/deploy/ - build_v26_badsha_audio.py, deploy_gbgm_pixels_health.py and
-  deploy_v27.py, which only existed inside the export.
-- dist/ - the shipped DeveloperProHack-GBGM-v27.apk (gitignored binary) plus the
-  v8.35/v9.0/v9.1/v9.2 release notes that were still untracked.
+Native: MainActivity$setupMainWebView$skyBridge$1.smali — add @JavascriptInterface openUrl().
 
-Verified before committing: local repo is already ahead of the export (staged at
-com.opdev.gbgmhack.v28 / versionCode 280, identical voice assets), flow.test.mjs
-passes 135/135, opdeveloper.sbs/gbgm returns HTTP 200 and gbgm.live/ctl/predict
-returns HTTP 200 with all four WinGo modes.
+Fresh-install bump: package com.opdev.gbgmhack.v30, versionCode 300, versionName 30.0,
+provider authority + signature permission all v30.
 
-No engine, overlay or APK behaviour was changed by this commit.
+Server:
+- controller.py re-synced FROM production (green theme + the /ctl/predict token-gate security
+  fix) and extended with tg_link/tg_label/learn_link/learn_label OTA keys + admin inputs.
+- landing/learn.html — Hindi+English how-to-use tutorial (register → 6 demo → ₹1500 → live
+  signal → WinGo BIG/SMALL+colour), on-brand, mobile-first.
+- server/gbgm-admin/dashboard.php — new SIMPLE GBGM-only funnel dashboard (KPIs + visual
+  funnel + live activity feed, 30s refresh), reads the existing GBGM-locked /gbgm-admin/api.
+  Does NOT touch the shared multi-hack app/admin/dashboard.php.
+
+Deployed GBGM-only (deploy_v30.py, gitignored): APK uploaded, DB row -> v30/300/30.0, old v29
+apk removed, learn.html + new dashboard live, t.php allowlist += learn_click, controller OTA
+keys injected + service restarted. Verified: live download SHA matches local, predict (with
+token) returns 4 modes, /ctl/config serves tg+learn links, other hacks untouched.
+
+Tests: 147/147. Security: all creds-bearing tools/deploy scripts now gitignored wholesale.

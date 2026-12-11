@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v29.0 popup/tap fixes + FAB fallback + Badsha Hindi voices', /versionCode: 290/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 29\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v29/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="290"/.test(skyManifest) && /android:versionName="29\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v29\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v29\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('sky native: v30.0 fresh-install bump (all five markers v30, no v29 left)', /versionCode: 300/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 30\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v30/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="300"/.test(skyManifest) && /android:versionName="30\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v30\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v30\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
 check('sky overlay: VPS scan loader + repeatable accurate result', /class="wload"/.test(skyAv) && /revealed=false;cineReady=false/.test(skyAv));
@@ -516,12 +516,18 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
     /v8\.35 CLEAN BINGO PANEL/.test(skyAv) &&
     /#card \.in \.ap-prog\{display:none!important\}/.test(skyAv));
 
-  check('v29 taps: single hit-rect authority + event-driven sync + fat FAB pad',
+  check('v29.1 taps: single hit-rect authority + THROTTLED sync (no animation storm) + fat FAB pad',
     // the overlay claims the native OVERLAY_HIT_JS guard so the generic
     // DOM-walking collector cannot overwrite our precise rects
     /window\.__skyHit = true;/.test(skyAv) &&
-    /setInterval\(syncNativeHits, 120\);/.test(skyAv) &&
-    /window\.addEventListener\(t, syncNativeHits, true\)/.test(skyAv) &&
+    // throttled scheduler coalesces every trigger - no per-mutation / per-animation storm
+    /function scheduleHits\(\)\{/.test(skyAv) &&
+    /if\(_hitPend\) return;/.test(skyAv) &&
+    /window\.__skySyncHits = scheduleHits;/.test(skyAv) &&
+    /setInterval\(scheduleHits, 450\);/.test(skyAv) &&
+    // the noisy v29.0 triggers must be gone
+    !/window\.addEventListener\(t, syncNativeHits, true\)/.test(skyAv) &&
+    !/new MutationObserver\(function\(\)\{ syncNativeHits\(\); \}\)/.test(skyAv) &&
     /pushEl\(document\.getElementById\('fab'\), 22\);/.test(skyAv) &&
     /var anyPage = !!document\.querySelector\('\.hkpage\.show'\);/.test(skyAv) &&
     /if\(anyModal \|\| anyPage\)\{/.test(skyAv));
@@ -559,6 +565,72 @@ check('server controller: 4-mode sync verified (ON DUPLICATE KEY UPDATE on uk_lo
     /PLACE YOUR BET NOW/.test(skyAv) &&
     !/playVoiceOnce\('voice\/main-voice\.mp3'/.test(skyAv) &&
     !/window\._lockA=new Audio\('voice\/lock-voice\.mp3'\)/.test(skyAv));
+
+  check('v29.1 telegram: OTA-configurable join button in panel + register popup + lobby card',
+    // three entry points present
+    /id="hkTgBtn"/.test(skyAv) && /id="hkRegTg"/.test(skyAv) && /id="hkLobTg"/.test(skyAv) &&
+    // single shared opener, exposed on window, with tracking
+    /window\.__hkOpenTelegram = openTelegram;/.test(skyAv) &&
+    /opTrack\('telegram_click'/.test(skyAv) &&
+    // register + lobby handlers call the exposed opener (not the out-of-scope local)
+    /window\.__hkOpenTelegram&&window\.__hkOpenTelegram\('register_popup'\)/.test(skyAv) &&
+    /window\.__hkOpenTelegram&&window\.__hkOpenTelegram\('lobby_card'\)/.test(skyAv) &&
+    // native external-URL bridge is preferred over window.open
+    /SkyBridge\.openUrl==='function'/.test(skyAv) &&
+    // OTA link validated with a REAL url regex (not the broken literal-backslash one)
+    /\/\^https\?:\\\/\\\/\/\.test\(c\.tg_link\)/.test(skyAv) &&
+    !/\^https\?:\\\\\/\\\\\//.test(skyAv));
+
+  check('v29.1 native: SkyBridge.openUrl launches external intent (Telegram)',
+    (() => { const b = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$skyBridge$1.smali', 'utf8');
+      return /\.method public final openUrl\(Ljava\/lang\/String;\)V/.test(b) &&
+             /Landroid\/webkit\/JavascriptInterface;/.test(b) &&
+             /android\.intent\.action\.VIEW/.test(b) &&
+             /Landroid\/net\/Uri;->parse/.test(b) &&
+             /->startActivity\(Landroid\/content\/Intent;\)V/.test(b); })());
+
+  check('v29.1 server: tg_link + tg_label OTA keys with real t.me default',
+    (() => { const c = fs.readFileSync(ROOT + '/server/controller.py', 'utf8');
+      return /'tg_link':\s*'https:\/\/t\.me\//.test(c) &&
+             /'tg_label':\s*'JOIN TELEGRAM'/.test(c) &&
+             /<input id="tg_link"/.test(c) && /<input id="tg_label"/.test(c); })());
+
+  check('v30 learn: HOW TO USE button in register popup + lobby, OTA-configurable, tracked',
+    /id="hkRegLearn"/.test(skyAv) && /id="hkLobLearn"/.test(skyAv) &&
+    /window\.__hkOpenLearn = openLearn;/.test(skyAv) &&
+    /opTrack\('learn_click'/.test(skyAv) &&
+    /window\.__hkOpenLearn&&window\.__hkOpenLearn\('register_popup'\)/.test(skyAv) &&
+    /window\.__hkOpenLearn&&window\.__hkOpenLearn\('lobby_card'\)/.test(skyAv) &&
+    /LEARN_LINK = 'https:\/\/opdeveloper\.sbs\/gbgm\/learn\.html'/.test(skyAv) &&
+    /c\.learn_link==='string'/.test(skyAv));
+
+  check('v30 server: learn_link + learn_label OTA keys + admin inputs',
+    (() => { const c = fs.readFileSync(ROOT + '/server/controller.py', 'utf8');
+      return /'learn_link':\s*'https:\/\/opdeveloper\.sbs\/gbgm\/learn\.html'/.test(c) &&
+             /'learn_label':/.test(c) &&
+             /<input id="learn_link"/.test(c) && /<input id="learn_label"/.test(c); })());
+
+  check('v30 funnel: overlay fires the full tracked funnel the admin dashboard reads',
+    ['app_open','register_click','register_done','deposit_view','deposit_done',
+     'gate_blocked','gate_passed','predict_used','telegram_click']
+      .every(ev => new RegExp("opTrack\\('" + ev + "'").test(skyAv)));
+
+  check('v30 landing: how-to-use tutorial page exists (steps + WinGo mapping + brand)',
+    (() => { const L = fs.readFileSync(ROOT + '/landing/learn.html', 'utf8');
+      return /HOW TO USE|How To Use/i.test(L) &&
+             /DEVELOPER/.test(L) && /PRO/.test(L) &&
+             /BIG/.test(L) && /SMALL/.test(L) && /GREEN/.test(L) && /VIOLET/.test(L) &&
+             /1500/.test(L) && /t\.me\//.test(L); })());
+
+  check('v30 admin: simple GBGM-only funnel dashboard (self-contained, reads shared API)',
+    (() => { const D = fs.readFileSync(ROOT + '/server/gbgm-admin/dashboard.php', 'utf8');
+      return /\$HACK_SLUG\s*=\s*'gbgm-wingo'/.test(D) &&
+             /require_admin\(\)/.test(D) &&
+             /\/api\?a='\+a/.test(D) && /getJSON\('summary'/.test(D) && /getJSON\('recent'/.test(D) &&
+             /Conversion Funnel/.test(D) && /Live Activity Feed/.test(D) &&
+             /Entered Game/.test(D) && /card\('Deposits'/.test(D) && /card\('Telegram'/.test(D) &&
+             // must NOT re-include / overwrite the shared multi-hack dashboard
+             !/require.*app\/admin\/dashboard\.php/.test(D); })());
 
   
 }
