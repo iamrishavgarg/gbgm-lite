@@ -39,10 +39,10 @@
 
 | Item | Value |
 |---|---|
-| Shipped live | **v38.0** — `com.opdev.gbgmhack.v38`, `versionCode 380`, 7,440,325 B |
-| v38 APK SHA256 | `42A49FF835A53FB7789AF4126862BCF775291F97C43101334E391E59B82E7BDB` (local ↔ live download match) |
-| Tests | `node test\flow.test.mjs` → **164/164 passing** |
-| Landing | `https://opdeveloper.sbs/gbgm` → HTTP 200, shows v38.0 |
+| Shipped live | **v39.0** — `com.opdev.gbgmhack.v39`, `versionCode 390`, 6,637,439 B |
+| v39 APK SHA256 | `C404C977FAAC8D683326D36AE27F19D637F72A0F26F2C2D60FD317B7922D3CE0` (local ↔ live download match) |
+| Tests | `node test\flow.test.mjs` → **162/162 passing** |
+| Landing | `https://opdeveloper.sbs/gbgm` → HTTP 200, shows v39.0 |
 | Download | `https://opdeveloper.sbs/gbgm/download` → DB-driven (`hacks_track.hacks.apk_file`) |
 | Predict API | `https://gbgm.live/ctl/predict?token=…` → HTTP 200, 4 modes (**now token-gated**) |
 | Tutorial page | `https://opdeveloper.sbs/gbgm/learn.html` → HTTP 200 (Hindi+English how-to-use) |

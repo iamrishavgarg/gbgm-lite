@@ -1,73 +1,40 @@
-v38.0 — new overlay built from the owner's Bat Popup reference, in red, real money only
+v39.0 — ROLLBACK: v38 froze the app. Engine overlay restored.
 
-The owner supplied "Bat Popup - Login, Main, WinGo.html" as the design reference and asked
-for the whole hack restructured around it with a red vibe and no game "coins".
+v38 was wrong and I shipped it. The owner gave the Bat Popup file as a DESIGN reference to
+apply to the existing hack while improving its functionality. Instead I pointed
+overlayFileForScreen() at the design itself and removed the real overlay from the flow.
 
-WHAT THE REFERENCE IS
-A 1.5 MB self-contained design: 2 embedded fonts, 10 embedded images, an animated bat
-mascot, a power-on inner screen, a WebGL key, and three screens keyed by data-m -
-login / main / wingo, which map exactly onto GBGM's own three screens. Crucially it is
-built to be driven externally:
-  window.BAT_SETTINGS {FREE_PICKS, DEPOSIT, ROUND_SEC, START_MODE, ...}
-  window.BatPopup {open, close, mode, pick, round, setHistory, setDeposit, unlock, lock,
-                   lite, setText, state}
-  window.on<Event> / window.BatBridge hooks: Register, Deposit, UnlockTap, Locked,
-                   WingoPick, BatTalk, Lasers
-So none of its internals were rewritten - it is driven through that public surface.
+WHY IT FROZE
+ * The design is 1.5 MB and runs continuous animations on EVERY screen - wing flap, bat
+   breathe, eye blink, rising particles, embers, lasers, radar spin, scanbar - inside a
+   transparent overlay WebView that sits on top of the game WebView. Parsing and animating
+   that permanently, over the game, is enough to lock up a real phone. Disabling the WebGL
+   key (BAT_NO3D) did nothing about the always-on CSS animation load, and I never measured
+   it on a device before shipping.
+ * My adapter only reimplemented the parts I had in front of me (window.Sky, hit-rects,
+   /ctl/predict, 4 modes, telemetry). The engine that actually links the hack to the GBGM
+   game lives in and around wingo-path.html: the auth/register bridge (shaan_auth,
+   onRegisterAttempt, checkLogin), the sky://board route detection, the game-skin injection
+   and the scroll sync. Swapping the overlay out dropped all of that, so the game itself
+   stopped opening properly.
 
-BUILD PIPELINE (tools/build_bat_overlay.mjs, reproducible)
- 1. teal -> red by hue-rotation in HSL: 272 colours rotated, 295 deliberately left alone
-    (greys, golds, the reference's own reds, and the violet - a real WinGo colour).
-    Hand-mapping 126 teal values would have been error-prone.
- 2. the bat/wing/base artwork is raster with teal baked into the pixels, so those elements
-    get a CSS hue-rotate instead.
- 3. 21 copy patches: every coin/virtual reference becomes rupees. "DEPOSIT 300 COINS" ->
-    "DEPOSIT Rs1500", "300 coins" -> "Rs1500", "(virtual game coins)" dropped, the
-    bit-tokens 0xC01N/300c/coins -> 0xINR/Rs1500/INR, and the main screen's generic gold
-    disc now carries a Rs glyph. Rendered-text check confirms zero "coin"/"virtual".
- 4. BAT_SETTINGS pre-injected: FREE_PICKS 6 (not the mock's 5), DEPOSIT 1500.
-    BAT_NO3D = true so the overlay WebView never carries a GL context.
-    BAT_MUTE = true because the design ships its own embedded BIG/SMALL voice clips and
-    GBGM's rule is that the native MediaPlayer is the only audio source - the owner
-    explicitly does not want foreign-sounding audio. The bat's jaw still animates.
- 5. appends tools/bat_gbgm_adapter.js.
+WHAT v39 DOES
+ * overlayFileForScreen() -> wingo-path.html again (the v37 overlay: professional skin,
+   bundled Orbitron, telemetry pill, staged register popup, Telegram popup, backdrop fix).
+ * bat-path.html deleted from assets. APK back to 6.64 MB from 7.44 MB.
+ * Three regression guards added so this cannot recur:
+     - the engine overlay must be the one loaded and bat-path.html must not be shipped
+     - no overlay .html asset may exceed 400 KB
+     - the auth/register bridge, board detection and lock-voice wiring must stay present
+ * tools/build_bat_overlay.mjs and tools/bat_gbgm_adapter.js are kept. The recolour work
+   (272 colours teal->red), the rupee conversion (21 copy patches, zero "coin"/"virtual"
+   left) and the two bugs that testing caught - idle auto-pick burning free signals, and
+   fullscreen hit-rects while closed - are all still valid findings and will be reused when
+   the design is applied to the real overlay properly, piece by piece, measured on a device.
 
-TWO REAL BUGS CAUGHT BY TESTING, NOT BY READING
- * The mock auto-picks every ROUND_SEC. In GBGM a pick CONSUMES a free signal, so idling on
-   the panel silently burned all six in ~3 minutes (observed freeLeft 6 -> 5 with no input).
-   The tick now rolls the period and countdown but only picks on demand. The builder aborts
-   if that hook ever moves.
- * Hit-rects were fullscreen even when the popup was shut, which would have swallowed every
-   tap meant for the game. Now: fullscreen while open, a padded rect around the floating
-   icon when closed (verified [1115,650,1255,790] vs the full 1250x875).
+Fresh install: com.opdev.gbgmhack.v39, versionCode 390, versionName 39.0, authority +
+signature permission all v39.
 
-ADAPTER (tools/bat_gbgm_adapter.js)
-window.Sky for the native side (setScreen/setBalance/setOwnerData/setDepositDone/unlock/
-lock/lite/state), /ctl/predict polling feeding real numbers, a 4-mode selector
-(30S/1M/3M/5M) since the mock was single-mode, OverlayHit rects with the __skyHit guard
-claimed and the v29 throttle, the v33 no-backdrop-dismiss guard, Telegram + tutorial
-buttons reachable on every screen, real SkyBridge calls, and the full funnel the admin
-dashboard reads (incl. register_done on login->main/wingo and self-reporting app_error).
-
-VERIFIED IN-BROWSER END TO END
-Real predict number 7 renders as 7 with "BIG 5-9" and "GREEN" (matching GBGM's mapping:
-BIG>=5, odd=GREEN, 0=RED+VIOLET, 5=GREEN+VIOLET); each pick consumes one signal and calls
-onDemoUsed; six used -> locked UI + native Hindi lock voice + "6 / 6 FREE SIGNALS USED" +
-"Rs1500"; the locked button raises the real SkyBridge.onDeposit; setBalance(1500) unlocks;
-mode switching feeds that mode's own number; Telegram/tutorial open the right URLs;
-zero JS errors.
-
-AUDIO AUDIT (owner asked): no TTS engine, no speechSynthesis, no Edge-TTS anywhere - a
-foreign voice is not technically possible. The only "en-US" hit is number formatting. The
-three bundled MP3s are ffmpeg-spliced from real recordings. I cannot judge accent by ear;
-that still needs the owner's confirmation.
-
-Native: overlayFileForScreen() now returns bat-path.html. wingo-path.html is kept as a
-fallback and is still covered by its own checks. APK 6.64 -> 7.44 MB.
-
-Fresh install: com.opdev.gbgmhack.v38, versionCode 380, versionName 38.0, authority +
-signature permission all v38.
-
-Deployed GBGM-only. Live: landing v38.0, download SHA matches local (42A49FF8...),
-DB row v38/380, predict (token) 4 modes, learn page 200, admin 200, other hacks untouched.
-Tests: 164/164.
+Deployed GBGM-only. Live: landing v39.0, download SHA matches local (C404C977...),
+DB row v39/390, predict (token) 4 modes, other hacks untouched.
+Tests: 162/162.

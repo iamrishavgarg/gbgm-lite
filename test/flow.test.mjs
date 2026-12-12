@@ -238,7 +238,7 @@ check('sky native: VPS fetch uses browser user agent', /const-string v2, \"User-
 check('sky native: owner push waits for overlay Sky API', /if\(window\.Sky&&typeof Sky\.setOwnerData==='function'\)Sky\.setOwnerData\(/.test(skySmali));
 check('sky native: VPS controller payload accepted', /:cond_legacy/.test(skySmali) && /const-string v3, \"list\"/.test(skySmali) && /Lorg\/json\/JSONObject;->has\(Ljava\/lang\/String;\)Z/.test(skySmali) && !/skyOwner/.test(skySmali));
 check('sky native: real GBGM page is the auth screen', /gbgm\.live\/login/.test(skySmali) && /gbgm\.live\/#\//.test(skySmali) && !/login-register-path\.html/.test(skySmali));
-check('sky native: overlay unified on every screen (v38: the bat design)', /v8\.31: full hack overlay on every screen/.test(skySmali) && !/const-string p1, "transparent-path\.html"/.test(skySmali) && !/const-string p1, "main-path\.html"/.test(skySmali) && /const-string p1, "bat-path\.html"/.test(skySmali));
+check('sky native: overlay unified on every screen (wingo-path.html carries the engine)', /v8\.31: full hack overlay on every screen/.test(skySmali) && !/const-string p1, "transparent-path\.html"/.test(skySmali) && !/const-string p1, "main-path\.html"/.test(skySmali) && /const-string p1, "wingo-path\.html"/.test(skySmali) && !/const-string p1, "bat-path\.html"/.test(skySmali));
 check('sky real auth: page fields drive controller', /input\[data-phone\]/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali', 'utf8')) && /\/ctl\//.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali', 'utf8')) && /shaan_auth/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali', 'utf8')));
 check('sky real auth: GBGM submit is not blocked', /Do not prevent\/stop: GBGM's own handler/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali', 'utf8')));
 check('sky real auth: success enters real dashboard', /location\.origin \+ '\/#\/'/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity$setupMainWebView$3.smali', 'utf8')));
@@ -256,56 +256,36 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v38.0 fresh-install bump (all five markers v38)', /versionCode: 380/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 38\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v38/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="380"/.test(skyManifest) && /android:versionName="38\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v38\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v38\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
-/* ===================== v38  BAT OVERLAY (owner's design reference) ===================== */
+check('sky native: v39.0 fresh-install bump (all five markers v39)', /versionCode: 390/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 39\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v39/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="390"/.test(skyManifest) && /android:versionName="39\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v39\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v39\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+/* ============ v39 ROLLBACK GUARD: never ship the heavy design AS the overlay ============
+   v38 pointed overlayFileForScreen() at the 1.5 MB Bat design. On a real device the app
+   froze: that design runs continuous animations (wing flap, bat breathe, eye blink, embers,
+   lasers, radar spin) on EVERY screen, layered over the game WebView, and its adapter did
+   not carry the engine that lives in wingo-path.html (auth/register bridge, board
+   detection, game-skin injection, scroll sync).
+   The reference is a DESIGN reference: its look gets applied to wingo-path.html. It must
+   never again be loaded as the overlay itself. */
 {
-  const BAT = ROOT + '/tools/sky_gbgm/assets/sky/bat-path.html';
-  const bat = fs.readFileSync(BAT, 'utf8');
-  const adapter = fs.readFileSync(ROOT + '/tools/bat_gbgm_adapter.js', 'utf8');
   const mainSm = fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8');
+  const SKY = ROOT + '/tools/sky_gbgm/assets/sky';
 
-  check('v38 native loads the bat overlay on every screen',
-    /const-string p1, "bat-path\.html"/.test(mainSm) &&
-    !/const-string p1, "wingo-path\.html"/.test(mainSm) &&
-    fs.existsSync(BAT) && fs.statSync(BAT).size > 1200000);
+  check('v39 rollback: the engine overlay is live and the heavy design is not shipped',
+    /const-string p1, "wingo-path\.html"/.test(mainSm) &&
+    !/const-string p1, "bat-path\.html"/.test(mainSm) &&
+    !fs.existsSync(SKY + '/bat-path.html'));
 
-  check('v38 bat overlay: GBGM numbers, no WebGL, design audio muted',
-    /window\.BAT_SETTINGS = \{/.test(bat) &&
-    /FREE_PICKS: 6/.test(bat) && /DEPOSIT: 1500/.test(bat) &&
-    /window\.BAT_NO3D = true/.test(bat) &&
-    /window\.BAT_MUTE = true/.test(bat) &&
-    // the design's own public API must still be intact (we drive it, not rewrite it)
-    /window\.BatPopup=\{open:open,close:close,mode:setMode/.test(bat));
+  check('v39 rollback: no overlay asset is heavy enough to freeze the app',
+    fs.readdirSync(SKY)
+      .filter(f => f.endsWith('.html'))
+      .every(f => fs.statSync(SKY + '/' + f).size < 400000));
 
-  check('v38 bat overlay: idle must NOT burn free signals (auto-pick gated)',
-    /if\(wLeft<=0\)\{wLeft=SET\.ROUND_SEC;if\(window\.BAT_AUTOPICK\)\{wingoPick\(\)\}else\{period\+\+;setPeriod\(\)\}\}/.test(bat) &&
-    !/if\(wLeft<=0\)\{wLeft=SET\.ROUND_SEC;wingoPick\(\)\}/.test(bat));
-
-  check('v38 money: real rupees only - every coin/virtual reference gone from the copy',
-    !/virtual game coins/.test(bat) && !/\(virtual coins\)/.test(bat) &&
-    !/DEPOSIT 300 COINS/.test(bat) && !/300 coins/.test(bat) &&
-    !/>FREE 5\/5</.test(bat) && !/>5 \/ 5 FREE/.test(bat) &&
-    /\u20B91500/.test(bat) && /FREE SIGNALS USED/.test(bat) &&
-    // the rupee glyph is branded onto the main screen's disc
-    /#glass \.fb\.coin::after\{content:'\\20B9'/.test(bat));
-
-  check('v38 adapter: native contracts + live predict + 4 modes + hit-rect authority',
-    /window\.Sky = \{/.test(adapter) &&
-    ['setScreen','setBalance','setOwnerData','setDepositDone','unlock','lock','state']
-      .every(k => new RegExp(k + ':').test(adapter)) &&
-    /ctl\/predict\?token=/.test(adapter) &&
-    /\{ label: '30S', dur: 30 \}/.test(adapter) && /\{ label: '5M',  dur: 300 \}/.test(adapter) &&
-    // claims the native collector guard, throttles, and never lets a backdrop tap dismiss
-    /window\.__skyHit = true;/.test(adapter) &&
-    /if \(pend\) return;/.test(adapter) &&
-    /if \(e\.target === ovEl\) \{ e\.stopPropagation\(\); e\.preventDefault\(\); \}/.test(adapter) &&
-    // real bridges, not mock actions
-    /SkyBridge\.onDeposit/.test(adapter) && /SkyBridge\.onLockVoice/.test(adapter) &&
-    /SkyBridge\.openUrl/.test(adapter) &&
-    // the funnel the admin dashboard reads
-    ['app_open','register_click','register_done','deposit_view','deposit_done',
-     'gate_blocked','gate_passed','predict_used','telegram_click','learn_click','app_error']
-      .every(ev => adapter.includes("'" + ev + "'")));
+  check('v39 rollback: the engine the adapter lacked is back in the loaded overlay',
+    // auth/register + board detection + game-skin injection all live on the native side
+    // and talk to wingo-path.html, so these must stay wired
+    /shaan_auth/.test(skyBridgeRoute) &&
+    /sky:\/\/board/.test(skySmali) &&
+    /onRegisterAttempt/.test(skyBridgeRoute) &&
+    /_v11LockVoiceSent/.test(skyAv) && /hkRegGuide/.test(skyAv));
 }
 
 check('v37 telemetry pill: SEQ | MOD | PING fed from Sky.state(), no engine coupling',
@@ -426,9 +406,8 @@ check('v32 telemetry: caller-supplied src is forwarded (no longer clobbered to "
   /meta\.src\) \? String\(meta\.src\) : 'app'/.test(skyAv) &&
   /'&src=' \+ encodeURIComponent\(_src\)/.test(skyAv) &&
   !/'&src=app'/.test(skyAv));
-check('v38 app_open telemetry reports v38 from the live (bat) overlay',
-  /ver: '38\.0', pkg: 'com\.opdev\.gbgmhack\.v38'/.test(fs.readFileSync(ROOT + '/tools/bat_gbgm_adapter.js', 'utf8')) &&
-  /ver: '38\.0', pkg: 'com\.opdev\.gbgmhack\.v38'/.test(skyAv));
+check('v39 app_open telemetry reports v39 from the live overlay',
+  /ver: '39\.0', pkg: 'com\.opdev\.gbgmhack\.v39'/.test(skyAv));
 check('v31 FAB tap: non-toggling openers + unthrottled sync + activity log + setScreen sync', /window\.__skySyncHitsNow = function\(\)/.test(skyAv) && /window\.__hkOpenRegGuide = function\(\)/.test(skyAv) && /window\.__hkOpenLobbyCard = function\(\)/.test(skyAv) && /FAB tap \[/.test(skyAv) && /if\(window\.__hkOpenRegGuide\) window\.__hkOpenRegGuide\(\)/.test(skyAv) && /window\.__skySyncHitsNow && window\.__skySyncHitsNow\(\)/.test(skyAv));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));
