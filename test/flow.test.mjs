@@ -256,7 +256,7 @@ check('sky board: real Win Go route drives overlay', skyBridgeRoute.indexOf('/\\
 check('sky board: no lobby-tile false positives', !/\.lotg,\.og\.lotg,\.lotg2/.test(skyBridgeRoute) && !/\[class\*=wingo i\]/.test(skyBridgeRoute) && !/querySelectorAll\('\[data-game=/.test(skyBridgeRoute) && !/boardDom/.test(skyBridgeRoute) && !/skyV8 boardcheck/.test(skyBridgeRoute) && !/skyDBG/.test(skyBridgeRoute));
 check('sky native: all overlay pushes guard their API', (skySmali.match(/if\(window\.Sky&&typeof Sky\./g) || []).length >= 9);
 const skyManifest = fs.readFileSync(ROOT + '/tools/sky_gbgm/AndroidManifest.xml', 'utf8');
-check('sky native: v39.0 fresh-install bump (all five markers v39)', /versionCode: 390/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 39\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v39/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="390"/.test(skyManifest) && /android:versionName="39\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v39\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v39\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
+check('sky native: v40.0 fresh-install bump (all five markers v40)', /versionCode: 400/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /versionName: 40\.0/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /renameManifestPackage: com\.opdev\.gbgmhack\.v40/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/apktool.yml', 'utf8')) && /android:versionCode="400"/.test(skyManifest) && /android:versionName="40\.0"/.test(skyManifest) && /com\.opdev\.gbgmhack\.v40\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/.test(skyManifest) && /authorities="com\.opdev\.gbgmhack\.v40\.androidx-startup"/.test(skyManifest) && /hkModalIn/.test(skyAv) && /__skySyncHits/.test(skyAv) && /hkLobbyCard/.test(skyAv) && /patDots/.test(skyAv) && /hkRegGuide/.test(skyAv) && /hkRegCode/.test(skyAv) && /opdeveloper\.sbs\/gbgm\/t/.test(skyAv) && /_v11LockVoiceSent/.test(skyAv) && /shaan_auth/.test(skyBridgeRoute) && /v8\.31: full hack overlay on every screen/.test(fs.readFileSync(ROOT + '/tools/sky_gbgm/smali/com/skypaths/app/MainActivity.smali', 'utf8')));
 /* ============ v39 ROLLBACK GUARD: never ship the heavy design AS the overlay ============
    v38 pointed overlayFileForScreen() at the 1.5 MB Bat design. On a real device the app
    froze: that design runs continuous animations (wing flap, bat breathe, eye blink, embers,
@@ -278,6 +278,30 @@ check('sky native: v39.0 fresh-install bump (all five markers v39)', /versionCod
     fs.readdirSync(SKY)
       .filter(f => f.endsWith('.html'))
       .every(f => fs.statSync(SKY + '/' + f).size < 400000));
+
+  check('v40 red theme: reference palette applied as COLOURS ONLY (no new animation)',
+    (() => {
+      const i = skyAv.indexOf('v40 RED THEME');
+      if (i < 0) return false;
+      const raw = skyAv.slice(i, skyAv.indexOf('v37: telemetry pill updater'));
+      // drop the prose first: it explains why there is no animation and would otherwise
+      // trip the very check it describes. The slice starts mid-comment, so cut to the
+      // first close marker, then strip any remaining comments.
+      const blk = raw.slice(raw.indexOf('*/') + 2).replace(/\/\*[\s\S]*?\*\//g, '');
+      // the reference's reds are in use on the chrome
+      const reds = /#ff4d72/.test(blk) && /#a30021/.test(blk) &&
+                   /#140409/.test(blk) && /#ff9db0/.test(blk) && /#ffd1dc/.test(blk);
+      // and this step must add ZERO runtime cost - that is what froze v38
+      const noMotion = !/animation\s*:/.test(blk) && !/transition\s*:/.test(blk) &&
+                       !/@keyframes/.test(blk);
+      return reds && noMotion;
+    })());
+
+  check('v40 red theme: WinGo SEMANTIC colours survive (green/violet = the real draw)',
+    /\.hist i\.wg-green\{color:#2bff88!important/.test(skyAv) &&
+    /\.hist i\.wg-violet\{color:#c08bff!important/.test(skyAv) &&
+    /#core #mult\.cn-green\{background:radial-gradient\(circle at 50% 30%,#56ffa6[^}]*!important/.test(skyAv) &&
+    /#core #mult\.cn-violet\{background:radial-gradient\(circle at 50% 30%,#cda0ff[^}]*!important/.test(skyAv));
 
   check('v39 rollback: the engine the adapter lacked is back in the loaded overlay',
     // auth/register + board detection + game-skin injection all live on the native side
@@ -406,8 +430,8 @@ check('v32 telemetry: caller-supplied src is forwarded (no longer clobbered to "
   /meta\.src\) \? String\(meta\.src\) : 'app'/.test(skyAv) &&
   /'&src=' \+ encodeURIComponent\(_src\)/.test(skyAv) &&
   !/'&src=app'/.test(skyAv));
-check('v39 app_open telemetry reports v39 from the live overlay',
-  /ver: '39\.0', pkg: 'com\.opdev\.gbgmhack\.v39'/.test(skyAv));
+check('v40 app_open telemetry reports v40 from the live overlay',
+  /ver: '40\.0', pkg: 'com\.opdev\.gbgmhack\.v40'/.test(skyAv));
 check('v31 FAB tap: non-toggling openers + unthrottled sync + activity log + setScreen sync', /window\.__skySyncHitsNow = function\(\)/.test(skyAv) && /window\.__hkOpenRegGuide = function\(\)/.test(skyAv) && /window\.__hkOpenLobbyCard = function\(\)/.test(skyAv) && /FAB tap \[/.test(skyAv) && /if\(window\.__hkOpenRegGuide\) window\.__hkOpenRegGuide\(\)/.test(skyAv) && /window\.__skySyncHitsNow && window\.__skySyncHitsNow\(\)/.test(skyAv));
 check('sky overlay: large professional card layout', /width:min\(430px/.test(skyAv) && /height:250px/.test(skyAv) && /width:104px/.test(skyAv));
 check('sky overlay: wingo sound, no aviator crash drone, no tap-rings', /Wingo signal sting/.test(skyAv) && !/class="wfinger"/.test(skyAv) && !/wtapring/.test(skyAv));

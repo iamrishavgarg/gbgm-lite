@@ -1,40 +1,41 @@
-v39.0 — ROLLBACK: v38 froze the app. Engine overlay restored.
+v40.0 — red theme from the reference, applied to the real overlay (step 1 of 4)
 
-v38 was wrong and I shipped it. The owner gave the Bat Popup file as a DESIGN reference to
-apply to the existing hack while improving its functionality. Instead I pointed
-overlayFileForScreen() at the design itself and removed the real overlay from the flow.
+After the v38 mistake the design work is being applied to the existing overlay in small
+steps instead of replacing it, with the owner checking each step on a device.
 
-WHY IT FROZE
- * The design is 1.5 MB and runs continuous animations on EVERY screen - wing flap, bat
-   breathe, eye blink, rising particles, embers, lasers, radar spin, scanbar - inside a
-   transparent overlay WebView that sits on top of the game WebView. Parsing and animating
-   that permanently, over the game, is enough to lock up a real phone. Disabling the WebGL
-   key (BAT_NO3D) did nothing about the always-on CSS animation load, and I never measured
-   it on a device before shipping.
- * My adapter only reimplemented the parts I had in front of me (window.Sky, hit-rects,
-   /ctl/predict, 4 modes, telemetry). The engine that actually links the hack to the GBGM
-   game lives in and around wingo-path.html: the auth/register bridge (shaan_auth,
-   onRegisterAttempt, checkLogin), the sky://board route detection, the game-skin injection
-   and the scroll sync. Swapping the overlay out dropped all of that, so the game itself
-   stopped opening properly.
+STEP 1: COLOURS ONLY
+The reference's palette is now on the live overlay's chrome - frame, header, telemetry
+pill, mode pills, radar stage surface, instruction strip, EXECUTE, HIDE, the secondary
+strip, the floating icon and the popup frames:
+  #ff4d72 -> #a30021 primary gradient, #ff2d55 accents, #140409 / #1a0509 / #200a10 bases,
+  #ff9db0 / #ffd1dc light text, gold #ffc23d kept for the deposit accent.
+Appended last so it wins over the 849 older !important rules without touching them.
 
-WHAT v39 DOES
- * overlayFileForScreen() -> wingo-path.html again (the v37 overlay: professional skin,
-   bundled Orbitron, telemetry pill, staged register popup, Telegram popup, backdrop fix).
- * bat-path.html deleted from assets. APK back to 6.64 MB from 7.44 MB.
- * Three regression guards added so this cannot recur:
-     - the engine overlay must be the one loaded and bat-path.html must not be shipped
-     - no overlay .html asset may exceed 400 KB
-     - the auth/register bridge, board detection and lock-voice wiring must stay present
- * tools/build_bat_overlay.mjs and tools/bat_gbgm_adapter.js are kept. The recolour work
-   (272 colours teal->red), the rupee conversion (21 copy patches, zero "coin"/"virtual"
-   left) and the two bugs that testing caught - idle auto-pick burning free signals, and
-   fullscreen hit-rects while closed - are all still valid findings and will be reused when
-   the design is applied to the real overlay properly, piece by piece, measured on a device.
+WHAT THIS STEP DELIBERATELY DOES NOT DO
+No markup, no JS, no new animation, no new assets. v38 froze the app because it shipped
+the reference's always-on animation load (wing flap, breathe, blink, embers, lasers,
+particles, radar spin) layered over the game WebView. This step adds zero runtime cost, and
+a test now proves it: the v40 block is parsed with its prose stripped and must contain no
+animation:, no transition: and no @keyframes.
 
-Fresh install: com.opdev.gbgmhack.v39, versionCode 390, versionName 39.0, authority +
-signature permission all v39.
+WINGO SEMANTIC COLOURS PROTECTED
+A blanket recolour would have turned the game's own result colours red, which would be a
+correctness bug, not a style choice: green means 1,3,7,9 and violet means 0,5. So
+.hist i.wg-green, .hist i.wg-violet, #core #mult.cn-green and #core #mult.cn-violet are
+re-asserted with !important at the end of the theme, and a test locks that in.
 
-Deployed GBGM-only. Live: landing v39.0, download SHA matches local (C404C977...),
-DB row v39/390, predict (token) 4 modes, other hacks untouched.
-Tests: 162/162.
+Verified in headless Chrome: panel base rgb(20,4,9), EXECUTE
+linear-gradient(#ff4d72,#a30021) with white text, header #1f0710, active mode pill red,
+instruction strip and telemetry pill in the light reds, zero JS errors.
+
+Fresh install: com.opdev.gbgmhack.v40, versionCode 400, versionName 40.0, authority +
+signature permission all v40. APK 6.64 MB (unchanged - colours add nothing).
+
+Deployed GBGM-only. Live: landing v40.0, download SHA matches local (8FFE9B30...),
+DB row v40/400, predict (token) 4 modes, other hacks untouched.
+Tests: 164/164.
+
+NEXT STEPS (only after the owner confirms this build runs clean on a device)
+  2. login popup look - bat artwork as a static image, existing register flow untouched
+  3. WinGo panel look - number reel / ring styling, engine unchanged
+  4. any remaining copy + polish
